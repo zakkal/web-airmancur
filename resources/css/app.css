@@ -1,0 +1,17 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@theme {
+    --font-sans: 'Inter', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+    
+    --color-primary-600: #2563eb;
+    --color-primary-700: #1d4ed8;
+}
+
+@layer base {
+    body {
+        @apply antialiased;
+    }
+}

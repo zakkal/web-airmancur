@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Audio Playback</title>
+</head>
+<body>
+    <h1>Test Audio Playback</h1>
+    <button onclick="testAudio()">Play Audio</button>
+    <p id="status">Click button to test</p>
+    
+    <script>
+        function testAudio() {
+            const audioUrl = 'http://localhost:8000/storage/shows/antihero.mp3';
+            document.getElementById('status').textContent = 'Trying to play: ' + audioUrl;
+            
+            const audio = new Audio(audioUrl);
+            audio.volume = 1.0;
+            
+            audio.play()
+                .then(() => {
+                    document.getElementById('status').textContent = '✅ Playing!';
+                    console.log('✅ Audio playing successfully!');
+                })
+                .catch(error => {
+                    document.getElementById('status').textContent = '❌ Error: ' + error.message;
+                    console.error('❌ Audio error:', error);
+                });
+                
+            audio.addEventListener('ended', () => {
+                document.getElementById('status').textContent = '✅ Playback finished';
+            });
+        }
+    </script>
+</body>
+</html>

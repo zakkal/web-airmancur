@@ -1,0 +1,30 @@
+═══════════════════════════════════════════════════════
+  AIR MANCUR SMART CONTROLLER - QUICK START
+═══════════════════════════════════════════════════════
+
+INSTALL (PERTAMA KALI):
+1. Double-click: INSTALL.bat
+2. Tunggu 5-10 menit
+3. Selesai!
+
+JALANKAN SERVER:
+1. Double-click: START_SERVER.bat
+2. Buka browser: http://localhost:8000
+
+LOGIN:
+Email: admin@example.com
+Password: password
+
+STOP SERVER:
+- Tutup window server, ATAU
+- Double-click: STOP_SERVER.bat
+
+UPDATE SOFTWARE:
+1. Double-click: UPDATE.bat
+2. Restart server
+
+SUPPORT:
+Email: [your-email@example.com]
+Phone: [08123456789]
+
+═══════════════════════════════════════════════════════
