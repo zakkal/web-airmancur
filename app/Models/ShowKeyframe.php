@@ -12,6 +12,8 @@ class ShowKeyframe extends Model
         'timestamp',
         'type',
         'data',
+        'decoder_id',
+        'channel_id',
     ];
 
     protected $casts = [

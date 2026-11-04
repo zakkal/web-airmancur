@@ -17,4 +17,7 @@ class LedState extends Model
     protected $casts = [
         'is_on' => 'boolean',
     ];
+
+    // Disable created_at timestamp (only use updated_at)
+    const CREATED_AT = null;
 }

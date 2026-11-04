@@ -218,9 +218,8 @@
             NProgress.done(true); // Force complete immediately
         });
         
-        // ESP32 Configuration - Global
-        window.ESP32_IP = '<?php echo e(config('esp32.ip', '192.168.100.223')); ?>';
-        const ESP32_IP = window.ESP32_IP;
+        // ESP32 Configuration - Global (use window scope to avoid duplicate declaration on Livewire navigation)
+        window.ESP32_IP = window.ESP32_IP || '<?php echo e(config('esp32.ip', '192.168.100.223')); ?>';
         
         // Livewire Event Listeners for Toast Notifications
         document.addEventListener('livewire:init', () => {
@@ -232,28 +231,19 @@
                 window.showNotification(event.message || 'Error occurred', 'error');
             });
             
-            // Listen for show play event to trigger audio
+            // Listen for show play event - COMPLETELY DISABLED
+            // OLD system removed - show-manager.blade.php handles ALL schedule auto-play
             Livewire.on('play-show-audio', (event) => {
-                const data = event[0] || event;
-                console.log('🎵 Play Show Audio event received:', data);
-                
-                if (data.audio_url) {
-                    // Play audio AND trigger lights with configured delay
-                    window.playScheduledShowSync(data.show_id, data.audio_url, window.LIGHT_DELAY_MS);
-                } else {
-                    console.warn('No audio file for this show');
-                    // If no audio, just turn on lights
-                    fetch(`http://${ESP32_IP}/api/all/on`, {
-                        method: 'POST',
-                        mode: 'no-cors'
-                    });
-                }
+                console.log('⚠️ OLD play-show-audio event received - IGNORING');
+                console.log('ℹ️ Schedule auto-play is handled by show-manager.blade.php');
+                // Do absolutely nothing - new system handles everything
+                return false;
             });
         });
         
         // Quick Power Control Functions - GLOBAL
         window.quickPowerOn = function() {
-            fetch(`http://${ESP32_IP}/api/all/on`, {
+            fetch(`http://${window.ESP32_IP}/api/all/on`, {
                 method: 'POST',
                 mode: 'no-cors'
             }).catch(() => {});
@@ -262,7 +252,7 @@
         };
 
         window.quickPowerOff = function() {
-            fetch(`http://${ESP32_IP}/api/all/off`, {
+            fetch(`http://${window.ESP32_IP}/api/all/off`, {
                 method: 'POST',
                 mode: 'no-cors'
             }).catch(() => {});
@@ -299,15 +289,42 @@
         window.applyRGBFast = function() {
             try {
                 const rgb = getRGBFromSliders();
-                console.log(`🚀 Apply RGB(${rgb.r},${rgb.g},${rgb.b}) to Channel 1`);
                 
-                fetch(`http://${ESP32_IP}/api/channel/color`, {
+                // Get decoder and channel from Livewire wire:model (use data attributes)
+                // Find the selected option in channel dropdown
+                const channelSelect = document.querySelector('select[wire\\:model\\.live="selectedLightId"]');
+                if (!channelSelect || !channelSelect.value) {
+                    window.showNotification('❌ No channel selected', 'error');
+                    return;
+                }
+                
+                // Get the selected option's text (format: "001 - lampu kanan")
+                const selectedText = channelSelect.options[channelSelect.selectedIndex].text;
+                const channelNumber = parseInt(selectedText.split(' - ')[0]); // Extract "001" → 1
+                
+                // Calculate decoder and channel from channel number
+                // CH 001-004 → Decoder 1, CH 1-4
+                // CH 005-028 → Decoder 2, CH 1-24
+                let decoder, channel;
+                
+                if (channelNumber <= 4) {
+                    decoder = 1;
+                    channel = channelNumber;
+                } else {
+                    decoder = 2;
+                    channel = channelNumber - 4;
+                }
+                
+                console.log(`🚀 Apply RGB(${rgb.r},${rgb.g},${rgb.b}) to Decoder ${decoder} Channel ${channel} (CH ${channelNumber})`);
+                
+                // Send with decoder + channel (updated ESP32 format)
+                fetch(`http://${window.ESP32_IP}/api/channel/color`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ channel: 1, r: rgb.r, g: rgb.g, b: rgb.b })
+                    body: JSON.stringify({ decoder: decoder, channel: channel, r: rgb.r, g: rgb.g, b: rgb.b })
                 }).then(() => {
                     console.log('✅ RGB sent to ESP32');
-                    window.showNotification('✅ RGB Applied!', 'success');
+                    window.showNotification(`✅ RGB Applied to Ch ${channelNumber}!`, 'success');
                 }).catch(err => {
                     console.error('❌ Apply failed:', err);
                     window.showNotification('❌ ESP32 Error', 'error');
@@ -325,7 +342,27 @@
                 const speed = parseInt(document.getElementById('speed-slider')?.value || 5);
                 const delayMs = 1050 - (speed * 100);
                 
-                console.log(`⚡ Strobe START: ${delayMs}ms, RGB(${rgb.r},${rgb.g},${rgb.b})`);
+                // Get decoder and channel from channel dropdown
+                const channelSelect = document.querySelector('select[wire\\:model\\.live="selectedLightId"]');
+                if (!channelSelect || !channelSelect.value) {
+                    window.showNotification('❌ No channel selected', 'error');
+                    return;
+                }
+                
+                const selectedText = channelSelect.options[channelSelect.selectedIndex].text;
+                const channelNumber = parseInt(selectedText.split(' - ')[0]);
+                
+                let decoder, channel;
+                
+                if (channelNumber <= 4) {
+                    decoder = 1;
+                    channel = channelNumber;
+                } else {
+                    decoder = 2;
+                    channel = channelNumber - 4;
+                }
+                
+                console.log(`⚡ Strobe START: ${delayMs}ms, RGB(${rgb.r},${rgb.g},${rgb.b}), Decoder ${decoder} Ch ${channel}`);
                 
                 if (strobeInterval) clearInterval(strobeInterval);
                 
@@ -335,14 +372,15 @@
                     const sendG = strobeOn ? rgb.g : 0;
                     const sendB = strobeOn ? rgb.b : 0;
                     
-                    fetch(`http://${ESP32_IP}/api/channel/color`, {
+                    // Send with decoder + channel (updated ESP32 format)
+                    fetch(`http://${window.ESP32_IP}/api/channel/color`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ channel: 1, r: sendR, g: sendG, b: sendB })
+                        body: JSON.stringify({ decoder: decoder, channel: channel, r: sendR, g: sendG, b: sendB })
                     }).catch(() => {});
                 }, delayMs);
                 
-                window.showNotification('⚡ Strobe Started!', 'success');
+                window.showNotification(`⚡ Strobe Started on Ch ${channelNumber}!`, 'success');
             } catch (e) {
                 console.error('Strobe error:', e);
                 window.showNotification('❌ Error: ' + e.message, 'error');
@@ -356,7 +394,7 @@
                 strobeInterval = null;
                 strobeOn = false;
                 
-                fetch(`http://${ESP32_IP}/api/channel/color`, {
+                fetch(`http://${window.ESP32_IP}/api/channel/color`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ channel: 1, r: 0, g: 0, b: 0 })
@@ -452,49 +490,33 @@
                 });
         }
 
-        // Auto Scheduler - Check every 5 seconds for accurate timing
-        function runAutoScheduler() {
-            fetch('/api/scheduler/run')
-                .then(response => response.json())
-                .then(data => {
-                    console.log('✓ Scheduler checked:', data.time);
-                })
-                .catch(error => {
-                    console.error('✗ Scheduler error:', error);
-                });
-        }
-
-        // Check status on load and every 10 seconds
-        checkESP32Status();
-        setInterval(checkESP32Status, 10000);
-
-        // Run scheduler immediately and every 5 seconds (CRITICAL for auto-play timing!)
-        runAutoScheduler();
-        setInterval(runAutoScheduler, 5000);
+        // Auto Scheduler - DISABLED (handled by show-manager.blade.php)
+        // The show-manager page has its own scheduler with pause/resume
+        // No need for global scheduler anymore
+        
+        // Pause/Resume scheduler functions (kept for compatibility)
+        window.pauseScheduler = () => {
+            window.schedulerPaused = true;
+            console.log('⏸️ Scheduler PAUSED (global flag)');
+        };
+        window.resumeScheduler = () => {
+            window.schedulerPaused = false;
+            console.log('▶️ Scheduler RESUMED (global flag)');
+        };
 
         // Check for auto-play shows every 5 seconds (CRITICAL for show playback!)
         let lastPlayedShowId = null;
         
+        // OLD auto-play check - DISABLED
+        // show-manager.blade.php now handles ALL schedule checking & auto-play
         function checkForAutoPlayShow() {
-            fetch('/api/show/current-playing')
-                .then(response => response.json())
-                .then(data => {
-                    if (data.playing && data.show_id && data.show_id !== lastPlayedShowId) {
-                        lastPlayedShowId = data.show_id;
-                        console.log('🎵 Auto-playing show:', data.show_name);
-                        
-                        if (data.audio_url) {
-                            playScheduledShowSync(data.show_id, data.audio_url, LIGHT_DELAY_MS);
-                        }
-                    } else if (!data.playing) {
-                        lastPlayedShowId = null;
-                    }
-                })
-                .catch(error => console.error('Error checking playing show:', error));
+            // Do nothing - new system in show-manager.blade.php handles this
+            console.log('⚠️ OLD checkForAutoPlayShow called - DISABLED');
         }
         
-        checkForAutoPlayShow();
-        setInterval(checkForAutoPlayShow, 5000);
+        // Don't start the interval anymore
+        // checkForAutoPlayShow();
+        // setInterval(checkForAutoPlayShow, 5000);
         
         // Auto-update schedule counters ONLY on show-manager page
         if (window.location.pathname === '/show-manager') {
@@ -549,7 +571,7 @@
                 audio.addEventListener('ended', () => {
                     console.log('✓ Audio playback finished - turning off lights');
                     // Turn off lights when music ends
-                    fetch(`http://${ESP32_IP}/api/all/off`, {
+                    fetch(`http://${window.ESP32_IP}/api/all/off`, {
                         method: 'POST',
                         mode: 'no-cors'
                     }).then(() => {
@@ -578,10 +600,10 @@
                 console.log(`→ Effect ID ${effectId} (${effectName}) - Speed: ${speed}%, Brightness: ${brightness}%`);
 
                 // Stop current effect first
-                fetch(`http://${ESP32_IP}/api/effect/stop`, { method: 'POST', mode: 'no-cors' })
+                fetch(`http://${window.ESP32_IP}/api/effect/stop`, { method: 'POST', mode: 'no-cors' })
                     .then(() => {
                         // Set speed
-                        return fetch(`http://${ESP32_IP}/api/effect/speed`, {
+                        return fetch(`http://${window.ESP32_IP}/api/effect/speed`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ speed: speed }),
@@ -590,7 +612,7 @@
                     })
                     .then(() => {
                         // Set brightness
-                        return fetch(`http://${ESP32_IP}/api/effect/brightness`, {
+                        return fetch(`http://${window.ESP32_IP}/api/effect/brightness`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ brightness: brightness }),
@@ -602,7 +624,7 @@
                         return new Promise(resolve => setTimeout(resolve, 100));
                     })
                     .then(() => {
-                        return fetch(`http://${ESP32_IP}/api/effect/start`, {
+                        return fetch(`http://${window.ESP32_IP}/api/effect/start`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ effect: effectId }),
@@ -622,11 +644,11 @@
                 console.log(`→ LED RGB(${red}, ${green}, ${blue})`);
 
                 // Stop effect first
-                fetch(`http://${ESP32_IP}/api/effect/stop`, { method: 'POST', mode: 'no-cors' });
+                fetch(`http://${window.ESP32_IP}/api/effect/stop`, { method: 'POST', mode: 'no-cors' });
 
                 // Set color on all channels
                 for (let channel = 1; channel <= 4; channel++) {
-                    fetch(`http://${ESP32_IP}/api/channel/color`, {
+                    fetch(`http://${window.ESP32_IP}/api/channel/color`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ channel: channel, red: red, green: green, blue: blue }),
@@ -640,7 +662,7 @@
 
                 console.log(`→ Pump ${pumpId} at ${speed}%`);
 
-                fetch(`http://${ESP32_IP}/api/pump/control`, {
+                fetch(`http://${window.ESP32_IP}/api/pump/control`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ pump_id: pumpId, speed: speed }),
@@ -649,41 +671,12 @@
             }
         }
 
-        // Enhanced function for scheduled shows - trigger lights + audio simultaneously WITH KEYFRAME SYNC
+        // Enhanced function for scheduled shows - DISABLED (moved to show-manager.blade.php)
         function playScheduledShowSync(showId, audioUrl, lightDelay = 0) {
-            console.log('🎬 Starting synchronized playback for show:', showId, 'Light delay:', lightDelay, 'ms');
-            
-            // Init audio system if not ready
-            if (!audioSystemReady) {
-                console.warn('⚠️ Audio system not initialized. Initializing now...');
-                initAudioSystem();
-                setTimeout(() => playScheduledShowSync(showId, audioUrl, lightDelay), 500);
-                return;
-            }
-            
-            if (!audioUrl) {
-                // No audio, just turn on lights
-                setTimeout(() => {
-                    fetch(`http://${ESP32_IP}/api/all/on`, { method: 'POST', mode: 'no-cors' });
-                }, lightDelay);
-                return;
-            }
-            
-            // Fetch keyframes for this show
-            fetch(`/api/show/${showId}/keyframes`)
-                .then(response => response.json())
-                .then(data => {
-                    const keyframes = data.keyframes || [];
-                    console.log(`✅ Loaded ${keyframes.length} keyframes for show #${showId}`);
-                    
-                    // Start playing with keyframe sync
-                    playAudioWithKeyframeSync(showId, audioUrl, keyframes, lightDelay);
-                })
-                .catch(error => {
-                    console.error('Failed to load keyframes:', error);
-                    // Fallback: play without keyframes
-                    playAudioWithKeyframeSync(showId, audioUrl, [], lightDelay);
-                });
+            console.log('⚠️ OLD playScheduledShowSync called - this is deprecated');
+            console.log('ℹ️ New system in show-manager.blade.php handles schedule auto-play');
+            // Do nothing - new system handles this
+            return;
         }
         
         // Global audio player instance - persist across navigation
@@ -698,8 +691,8 @@
                 window.globalAudioPlayer = null;
             }
             
-            // Show loading notification immediately
-            showNotification('⏳ Loading audio...', 'success');
+            // REMOVED: Show loading notification (annoying popup)
+            // showNotification('⏳ Loading audio...', 'success');
             
             const audio = new Audio(audioUrl);
             audio.volume = 1.0;
@@ -726,8 +719,17 @@
                 document.body.appendChild(miniPlayer);
             }
             
-            // Show loading in mini player
-            miniPlayer.innerHTML = '<div style="display:flex;align-items:center;gap:10px;"><div style="width:20px;height:20px;border:3px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin 0.8s linear infinite;"></div><span>Loading audio...</span></div>';
+            // Show mini player (no loading text, will update when audio starts)
+            miniPlayer.innerHTML = '<div style="display:flex;align-items:center;gap:10px;"><div style="width:20px;height:20px;border:3px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin 0.8s linear infinite;"></div><span>Preparing...</span></div>';
+            
+            // AGGRESSIVE AUTO-CLOSE: Remove popup after 3 seconds MAX (prevent stuck)
+            const preparingTimeout = setTimeout(() => {
+                const stillExists = document.getElementById('mini-audio-player');
+                if (stillExists) {
+                    console.log('[Audio Player] ⏱️ Auto-removing preparing popup after 3s');
+                    stillExists.remove();
+                }
+            }, 3000); // Only 3 seconds, then force remove
             
             // Timeupdate event for keyframe sync
             audio.addEventListener('timeupdate', function() {
@@ -746,6 +748,7 @@
             audio.addEventListener('canplay', function onCanPlay() {
                 console.log('✅ Audio buffered enough! Starting playback...');
                 clearTimeout(loadTimeout);
+                clearTimeout(preparingTimeout); // Clear the auto-close timeout
                 
                 audio.play()
                     .then(() => {
@@ -755,7 +758,7 @@
                         
                         // Turn on lights IMMEDIATELY when audio starts
                         console.log('💡 Triggering lights with audio...');
-                        fetch(`http://${ESP32_IP}/api/all/on`, { method: 'POST', mode: 'no-cors' })
+                        fetch(`http://${window.ESP32_IP}/api/all/on`, { method: 'POST', mode: 'no-cors' })
                             .then(() => console.log('✅ Lights ON'));
                     })
                     .catch(error => {
@@ -777,7 +780,7 @@
             // Auto-off lights when music ends
             audio.addEventListener('ended', () => {
                 console.log('✓ Audio finished - turning off lights');
-                fetch(`http://${ESP32_IP}/api/all/off`, { method: 'POST', mode: 'no-cors' })
+                fetch(`http://${window.ESP32_IP}/api/all/off`, { method: 'POST', mode: 'no-cors' })
                     .then(() => {
                         console.log('💡 Lights OFF');
                         showNotification('Show finished', 'success');

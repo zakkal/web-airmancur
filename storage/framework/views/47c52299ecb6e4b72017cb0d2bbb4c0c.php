@@ -2,7 +2,7 @@
      x-data="{ 
          showEditModal: false,
          showAddModal: false,
-         editKeyframe: {},
+         editKeyframe: { data: { speed: 50, brightness: 100 } },
          editIndex: -1,
          newEffectId: 1,
          newEffectName: 'Rainbow',
@@ -144,7 +144,7 @@
                     <span class="text-sm text-gray-700 font-medium flex-1"><?php echo e(basename($show->audio_file)); ?></span>
                 </div>
                 <audio controls class="w-full" id="audioPlayer">
-                    <source src="<?php echo e(asset($show->audio_file)); ?>" type="audio/mpeg">
+                    <source src="/api/audio/<?php echo e(basename($show->audio_file)); ?>" type="audio/mpeg">
                     Your browser does not support the audio element.
                 </audio>
                 <div class="mt-3 text-xs text-gray-600 bg-blue-50 border border-blue-200 rounded p-2">
@@ -171,7 +171,7 @@
         </div>
 
         <script>
-            const SHOW_ESP32_IP = '<?php echo e(config("esp32.ip", "192.168.100.223")); ?>';
+            const SHOW_ESP32_IP = window.ESP32_IP || '<?php echo e(config("esp32.ip", "192.168.100.223")); ?>';
 
             // Test effect manual
             function testEffect(effectId, effectName) {
@@ -275,47 +275,92 @@
                     const brightness = keyframe.data.brightness || 100;
                     const effectName = keyframe.data.effect_name || 'Unknown';
 
-                    console.log(`→ Effect ID ${effectId} (${effectName}) - Speed: ${speed}%, Brightness: ${brightness}%`);
+                    // CHECK IF THIS IS A CUSTOM RGB EFFECT
+                    if (keyframe.data.is_custom && keyframe.data.rgb_r !== undefined) {
+                        // Get decoder and channel from keyframe (if specified)
+                        const decoderId = keyframe.decoder_id || 1;
+                        const channelId = keyframe.channel_id || 1;
+                        
+                        // Apply brightness to RGB values (0-100% brightness)
+                        const brightnessMultiplier = brightness / 100;
+                        const targetR = Math.round(keyframe.data.rgb_r * brightnessMultiplier);
+                        const targetG = Math.round(keyframe.data.rgb_g * brightnessMultiplier);
+                        const targetB = Math.round(keyframe.data.rgb_b * brightnessMultiplier);
+                        
+                        // Calculate fade duration from speed (100% = instant, 1% = 4 seconds)
+                        const fadeDuration = Math.round((100 - speed) * 40); // 0-4000ms
+                        
+                        console.log(`→ CUSTOM RGB Effect "${effectName}" - Decoder ${decoderId}, Channel ${channelId}`);
+                        console.log(`  RGB(${targetR}, ${targetG}, ${targetB}) [Brightness: ${brightness}%, Fade: ${fadeDuration}ms]`);
+                        console.log(`  Original RGB: (${keyframe.data.rgb_r}, ${keyframe.data.rgb_g}, ${keyframe.data.rgb_b})`);
 
-                    // IMPORTANT: Stop current effect first
-                    fetch(`http://${SHOW_ESP32_IP}/api/effect/stop`, {
-                        method: 'POST',
-                        mode: 'no-cors'
-                    }).then(() => {
-                        console.log('  ✓ Stopped previous effect');
-
-                        // Set speed
-                        return fetch(`http://${SHOW_ESP32_IP}/api/effect/speed`, {
+                        // Stop current effect first
+                        fetch(`http://${SHOW_ESP32_IP}/api/effect/stop`, {
                             method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ speed: speed }),
                             mode: 'no-cors'
-                        });
-                    }).then(() => {
-                        console.log(`  ✓ Speed set to ${speed}%`);
+                        }).then(() => {
+                            console.log('  ✓ Stopped previous effect');
+                            
+                            if (fadeDuration > 100) {
+                                // SMOOTH FADE - to specific channel only
+                                fadeToRGBShowDetailChannel(targetR, targetG, targetB, fadeDuration, channelId);
+                            } else {
+                                // INSTANT CHANGE - to specific channel only
+                                fetch(`http://${SHOW_ESP32_IP}/api/channel/color`, {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ channel: channelId, r: targetR, g: targetG, b: targetB }),
+                                    mode: 'no-cors'
+                                }).then(() => {
+                                    console.log(`  ✅ Decoder ${decoderId} Channel ${channelId} → RGB(${targetR},${targetG},${targetB}) INSTANT`);
+                                }).catch(err => console.error(`  ❌ Channel ${channelId} error:`, err));
+                            }
+                        }).catch(err => console.error('  ❌ Stop effect error:', err));
+                        
+                    } else {
+                        // STANDARD BUILT-IN EFFECT (1-9)
+                        console.log(`→ Built-in Effect ID ${effectId} (${effectName}) - Speed: ${speed}%, Brightness: ${brightness}%`);
 
-                        // Set brightness
-                        return fetch(`http://${SHOW_ESP32_IP}/api/effect/brightness`, {
+                        // IMPORTANT: Stop current effect first
+                        fetch(`http://${SHOW_ESP32_IP}/api/effect/stop`, {
                             method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ brightness: brightness }),
                             mode: 'no-cors'
-                        });
-                    }).then(() => {
-                        console.log(`  ✓ Brightness set to ${brightness}%`);
+                        }).then(() => {
+                            console.log('  ✓ Stopped previous effect');
 
-                        // Start effect with delay
-                        return new Promise(resolve => setTimeout(resolve, 100));
-                    }).then(() => {
-                        return fetch(`http://${SHOW_ESP32_IP}/api/effect/start`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ effect: effectId }),
-                            mode: 'no-cors'
-                        });
-                    }).then(() => {
-                        console.log(`  ✅ Effect ${effectId} (${effectName}) started successfully!`);
-                    }).catch(err => console.error(`  ❌ Error executing effect ${effectId}:`, err));
+                            // Set speed
+                            return fetch(`http://${SHOW_ESP32_IP}/api/effect/speed`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ speed: speed }),
+                                mode: 'no-cors'
+                            });
+                        }).then(() => {
+                            console.log(`  ✓ Speed set to ${speed}%`);
+
+                            // Set brightness
+                            return fetch(`http://${SHOW_ESP32_IP}/api/effect/brightness`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ brightness: brightness }),
+                                mode: 'no-cors'
+                            });
+                        }).then(() => {
+                            console.log(`  ✓ Brightness set to ${brightness}%`);
+
+                            // Start effect with delay
+                            return new Promise(resolve => setTimeout(resolve, 100));
+                        }).then(() => {
+                            return fetch(`http://${SHOW_ESP32_IP}/api/effect/start`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ effect: effectId }),
+                                mode: 'no-cors'
+                            });
+                        }).then(() => {
+                            console.log(`  ✅ Effect ${effectId} (${effectName}) started successfully!`);
+                        }).catch(err => console.error(`  ❌ Error executing effect ${effectId}:`, err));
+                    }
 
                 } else if (keyframe.type === 'led') {
                     const red = keyframe.data.red || 0;
@@ -335,7 +380,7 @@
                         fetch(`http://${SHOW_ESP32_IP}/api/channel/color`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ channel: channel, red: red, green: green, blue: blue }),
+                            body: JSON.stringify({ channel: channel, r: red, g: green, b: blue }),
                             mode: 'no-cors'
                         }).catch(err => console.error(`Channel ${channel} color error:`, err));
                     }
@@ -352,6 +397,82 @@
                         body: JSON.stringify({ pump_id: pumpId, speed: speed }),
                         mode: 'no-cors'
                     }).catch(err => console.error('Pump error:', err));
+                }
+            }
+            
+            // Smooth RGB fade function for show detail
+            let currentRGBShowDetail = {r: 0, g: 0, b: 0};
+            
+            function fadeToRGBShowDetail(targetR, targetG, targetB, duration) {
+                const startR = currentRGBShowDetail.r;
+                const startG = currentRGBShowDetail.g;
+                const startB = currentRGBShowDetail.b;
+                
+                const steps = Math.max(10, Math.floor(duration / 50)); // Update every 50ms
+                const stepDuration = duration / steps;
+                
+                console.log(`  🎨 Fading from RGB(${startR},${startG},${startB}) to RGB(${targetR},${targetG},${targetB}) over ${duration}ms (${steps} steps)`);
+                
+                for (let i = 0; i <= steps; i++) {
+                    setTimeout(() => {
+                        const progress = i / steps;
+                        const r = Math.round(startR + (targetR - startR) * progress);
+                        const g = Math.round(startG + (targetG - startG) * progress);
+                        const b = Math.round(startB + (targetB - startB) * progress);
+                        
+                        // Update all 4 channels
+                        for (let channel = 1; channel <= 4; channel++) {
+                            fetch(`http://${SHOW_ESP32_IP}/api/channel/color`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ channel: channel, r: r, g: g, b: b }),
+                                mode: 'no-cors'
+                            }).catch(() => {});
+                        }
+                        
+                        // Store current color for next fade
+                        currentRGBShowDetail = {r: r, g: g, b: b};
+                        
+                        if (i === steps) {
+                            console.log(`  ✅ Fade complete at RGB(${r},${g},${b})`);
+                        }
+                    }, i * stepDuration);
+                }
+            }
+            
+            // NEW: Fade to RGB for SPECIFIC channel only
+            function fadeToRGBShowDetailChannel(targetR, targetG, targetB, duration, channelId) {
+                const startR = currentRGBShowDetail.r;
+                const startG = currentRGBShowDetail.g;
+                const startB = currentRGBShowDetail.b;
+                
+                const steps = Math.max(10, Math.floor(duration / 50)); // Update every 50ms
+                const stepDuration = duration / steps;
+                
+                console.log(`  🎨 Fading Channel ${channelId} from RGB(${startR},${startG},${startB}) to RGB(${targetR},${targetG},${targetB}) over ${duration}ms`);
+                
+                for (let i = 0; i <= steps; i++) {
+                    setTimeout(() => {
+                        const progress = i / steps;
+                        const r = Math.round(startR + (targetR - startR) * progress);
+                        const g = Math.round(startG + (targetG - startG) * progress);
+                        const b = Math.round(startB + (targetB - startB) * progress);
+                        
+                        // Update ONLY the specified channel
+                        fetch(`http://${SHOW_ESP32_IP}/api/channel/color`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ channel: channelId, r: r, g: g, b: b }),
+                            mode: 'no-cors'
+                        }).catch(() => {});
+                        
+                        // Store current color for next fade
+                        currentRGBShowDetail = {r: r, g: g, b: b};
+                        
+                        if (i === steps) {
+                            console.log(`  ✅ Fade complete - Channel ${channelId} at RGB(${r},${g},${b})`);
+                        }
+                    }, i * stepDuration);
                 }
             }
 
@@ -645,12 +766,12 @@
                             </svg>
                         </div>
                         <div class="flex-1">
-                            <p class="text-sm text-gray-700 font-medium">Pump <?php echo e($keyframe->data['pump_id']); ?></p>
+                            <p class="text-sm text-gray-700 font-medium">Pump <?php echo e($keyframe->data['pump_id'] ?? 'N/A'); ?></p>
                             <div class="flex items-center space-x-2 mt-2">
                                 <div class="flex-1 h-3 bg-gray-200 rounded-full overflow-hidden w-32">
-                                    <div class="h-full bg-cyan-600 rounded-full" style="width: <?php echo e($keyframe->data['speed']); ?>%"></div>
+                                    <div class="h-full bg-cyan-600 rounded-full" style="width: <?php echo e($keyframe->data['speed'] ?? 0); ?>%"></div>
                                 </div>
-                                <span class="text-lg font-bold text-cyan-600"><?php echo e($keyframe->data['speed']); ?>%</span>
+                                <span class="text-lg font-bold text-cyan-600"><?php echo e($keyframe->data['speed'] ?? 0); ?>%</span>
                             </div>
                         </div>
                         <button type="button"

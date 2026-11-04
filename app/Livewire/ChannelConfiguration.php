@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\DmxLight;
+use App\Models\SavedLightEffect;
 use App\Services\Esp32Service;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Component;
@@ -38,6 +39,13 @@ class ChannelConfiguration extends Component
     public int $brightness = 100; // 0-100% (redupan)
     public bool $strobeMode = false; // Toggle strobe mode
     
+    // Save Effect Modal
+    public $showSaveEffectModal = false;
+    public $effectName = '';
+    public $effectDescription = '';
+    
+    public $savedEffects; // Collection of saved effects
+    
     public $maxChannels = 28; // Max DMX address (Decoder 2 ends at 28)
     public $decoderChannels = 24;
 
@@ -50,6 +58,8 @@ class ChannelConfiguration extends Component
     public function mount()
     {
         $this->loadLights();
+        $this->savedEffects = collect(); // Initialize empty collection
+        
         // Select first light by default
         if ($this->lights->isNotEmpty()) {
             $this->selectLight($this->lights->first()->id);
@@ -413,9 +423,76 @@ class ChannelConfiguration extends Component
     {
         return $this->decoderChannels - $this->usedChannels;
     }
+    
+    // ========== SAVE EFFECT FEATURES ==========
+    
+    public function openSaveEffectModal()
+    {
+        \Log::info('openSaveEffectModal called', [
+            'selectedLightId' => $this->selectedLightId,
+            'testR' => $this->testR,
+            'testG' => $this->testG,
+            'testB' => $this->testB,
+        ]);
+        
+        if (!$this->selectedLightId) {
+            $this->dispatch('error', message: 'Pilih channel dulu!');
+            return;
+        }
+        
+        $this->effectName = '';
+        $this->effectDescription = '';
+        $this->showSaveEffectModal = true;
+        
+        \Log::info('Modal opened', ['showSaveEffectModal' => $this->showSaveEffectModal]);
+    }
+    
+    public function closeSaveEffectModal()
+    {
+        $this->showSaveEffectModal = false;
+        $this->reset(['effectName', 'effectDescription']);
+    }
+    
+    public function saveEffect()
+    {
+        $this->validate([
+            'effectName' => 'required|string|max:255',
+        ]);
+        
+        if ($this->testR == 0 && $this->testG == 0 && $this->testB == 0) {
+            $this->dispatch('error', message: 'Set warna RGB dulu sebelum save effect!');
+            return;
+        }
+        
+        SavedLightEffect::create([
+            'name' => $this->effectName,
+            'effect_type' => 'rgb',
+            'rgb_r' => $this->testR,
+            'rgb_g' => $this->testG,
+            'rgb_b' => $this->testB,
+            'description' => $this->effectDescription,
+        ]);
+        
+        $this->dispatch('success', message: "Effect '{$this->effectName}' berhasil disimpan! Bisa dipake di Choreography Editor.");
+        $this->closeSaveEffectModal();
+    }
+    
+    public function deleteEffect($effectId)
+    {
+        $effect = SavedLightEffect::find($effectId);
+        if ($effect) {
+            $effectName = $effect->name;
+            $effect->delete();
+            $this->dispatch('success', message: "Effect '{$effectName}' berhasil dihapus!");
+        }
+    }
 
     public function render()
     {
-        return view('livewire.channel-configuration');
+        $savedEffects = SavedLightEffect::orderBy('created_at', 'desc')->get();
+        
+        return view('livewire.channel-configuration', [
+            'savedEffects' => $savedEffects,
+        ]);
     }
 }

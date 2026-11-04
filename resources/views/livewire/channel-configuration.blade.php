@@ -1,3 +1,4 @@
+<div>
 <div class="min-h-screen bg-gray-50 p-6">
     <!-- Header - Simple & Clean -->
     <div class="mb-6">
@@ -483,42 +484,47 @@
 
                     <!-- Action Buttons - ULTRA FAST & CLEAR -->
                     <div class="space-y-3">
-                        <!-- Row 1: Apply RGB + Strobe - LARGER BUTTONS -->
+                        <!-- Row 1: Apply RGB + Strobe -->
                         <div class="grid grid-cols-2 gap-3">
-                            <button onclick="applyRGBFast()" class="px-6 py-4 bg-green-600 hover:bg-green-700 active:scale-95 text-white rounded-xl font-bold text-base transition shadow-lg cursor-pointer">
-                                <div class="flex flex-col items-center gap-1">
-                                    <span class="text-2xl">✅</span>
-                                    <span>APPLY RGB</span>
-                                </div>
+                            <button onclick="applyRGBFast()" class="px-4 py-2.5 bg-green-600 hover:bg-green-700 active:scale-95 text-white rounded-lg font-semibold text-sm transition shadow cursor-pointer">
+                                ✅ APPLY RGB
                             </button>
-                            <button onclick="startStrobeFast()" class="px-6 py-4 bg-orange-600 hover:bg-orange-700 active:scale-95 text-white rounded-xl font-bold text-base transition shadow-lg cursor-pointer">
-                                <div class="flex flex-col items-center gap-1">
-                                    <span class="text-2xl">⚡</span>
-                                    <span>STROBE</span>
-                                </div>
+                            <button onclick="startStrobeFast()" class="px-4 py-2.5 bg-orange-600 hover:bg-orange-700 active:scale-95 text-white rounded-lg font-semibold text-sm transition shadow cursor-pointer">
+                                ⚡ STROBE
                             </button>
                         </div>
                         
-                        <!-- Row 2: Stop Effect - FULL WIDTH, BIGGER -->
-                        <button onclick="stopStrobeFast()" class="w-full px-6 py-4 bg-red-600 hover:bg-red-700 active:scale-95 text-white rounded-xl font-bold text-base transition shadow-lg cursor-pointer">
-                            <div class="flex items-center justify-center gap-2">
-                                <span class="text-2xl">⛔</span>
-                                <span>STOP EFFECT</span>
-                            </div>
+                        <!-- Row 2: Stop Effect -->
+                        <button onclick="stopStrobeFast()" class="w-full px-4 py-2.5 bg-red-600 hover:bg-red-700 active:scale-95 text-white rounded-lg font-semibold text-sm transition shadow cursor-pointer">
+                            ⛔ STOP EFFECT
                         </button>
                         
                         <!-- Row 3: Save + Load -->
                         <div class="grid grid-cols-2 gap-3">
-                            <button wire:click="saveColor" class="px-4 py-3 bg-purple-600 hover:bg-purple-700 active:scale-95 text-white rounded-lg font-semibold text-sm transition shadow cursor-pointer">
+                            <button wire:click="saveColor" class="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 active:scale-95 text-white rounded-lg font-semibold text-sm transition shadow cursor-pointer">
                                 💾 Save
                             </button>
-                            <button wire:click="loadSavedColor" class="px-4 py-3 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-lg font-semibold text-sm transition shadow cursor-pointer">
+                            <button wire:click="loadSavedColor" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-lg font-semibold text-sm transition shadow cursor-pointer">
                                 📂 Load
                             </button>
                         </div>
                         
-                        <!-- Row 4: Reset -->
-                        <button onclick="resetRGBFast()" class="w-full px-4 py-3 bg-gray-300 hover:bg-gray-400 active:scale-95 text-gray-800 rounded-lg font-bold text-sm transition shadow cursor-pointer">
+                        <!-- Row 4: Save as Effect -->
+                        <button wire:click="openSaveEffectModal" wire:loading.attr="disabled" class="w-full px-4 py-2.5 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 active:scale-95 text-white rounded-lg font-semibold text-sm transition shadow cursor-pointer disabled:opacity-50">
+                            <div wire:loading.remove wire:target="openSaveEffectModal">
+                                ✨ SAVE AS EFFECT
+                            </div>
+                            <div wire:loading wire:target="openSaveEffectModal" class="flex items-center justify-center gap-2">
+                                <svg class="animate-spin w-4 h-4" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                                <span>Loading...</span>
+                            </div>
+                        </button>
+                        
+                        <!-- Row 5: Reset -->
+                        <button onclick="resetRGBFast()" class="w-full px-4 py-2.5 bg-gray-300 hover:bg-gray-400 active:scale-95 text-gray-800 rounded-lg font-semibold text-sm transition shadow cursor-pointer">
                             🔄 RESET
                         </button>
                     </div>
@@ -619,4 +625,120 @@
     @endif
 </div>
 
+<!-- Save Effect Modal -->
+<div x-data="{ showModal: @entangle('showSaveEffectModal') }" 
+     x-show="showModal" 
+     x-cloak
+     class="fixed inset-0 z-[9999] flex items-center justify-center px-4 bg-black/60 backdrop-blur-sm">
+    <div @click.away="showModal = false" class="bg-white rounded-xl shadow-2xl overflow-hidden transform transition-all" style="width: 280px;">
+        <!-- Modal Header - Compact -->
+        <div class="bg-gradient-to-r from-blue-600 to-cyan-600 px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <span class="text-xl">✨</span>
+                <h3 class="text-base font-bold text-white">Save Effect</h3>
+            </div>
+            <button wire:click="closeSaveEffectModal" type="button" class="text-white hover:text-gray-200 cursor-pointer active:scale-95 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+
+            <!-- Modal Body - Compact -->
+            <div class="p-4 space-y-3">
+                <!-- Preview Color - Smaller -->
+                <div class="flex items-center gap-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                    <div class="w-12 h-12 rounded-lg shadow border-2 border-white flex-shrink-0" style="background-color: rgb({{ $testR }}, {{ $testG }}, {{ $testB }});"></div>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-xs font-bold text-gray-800">RGB({{ $testR }}, {{ $testG }}, {{ $testB }})</div>
+                        <div class="text-xs text-gray-500">Preview</div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1.5">Effect Name *</label>
+                    <input type="text" wire:model="effectName" class="w-full px-3 py-2 text-sm border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none transition" placeholder="e.g., Merah Terang">
+                    @error('effectName') <span class="text-red-600 text-xs">{{ $message }}</span> @enderror
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1.5">Description (Optional)</label>
+                    <textarea wire:model="effectDescription" rows="2" class="w-full px-3 py-2 text-sm border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none transition resize-none" placeholder="Deskripsi..."></textarea>
+                </div>
+
+                <div class="p-2 bg-blue-50 border-l-4 border-blue-400 rounded text-xs text-blue-700">
+                    💡 Effect bisa digunakan di Choreography Editor
+                </div>
+            </div>
+
+            <!-- Modal Footer - Compact -->
+            <div class="bg-gray-50 px-4 py-3 flex justify-end space-x-2">
+                <button wire:click="closeSaveEffectModal" type="button" class="px-4 py-2 text-sm bg-white border-2 border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 cursor-pointer transition">
+                    Cancel
+                </button>
+                <button wire:click="saveEffect" type="button" class="px-4 py-2 text-sm bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white rounded-lg font-semibold cursor-pointer transition active:scale-95">
+                    ✨ Save
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Saved Effects List (Below Main Grid) -->
+@if($savedEffects->isNotEmpty())
+<div class="mt-6">
+    <div class="bg-white rounded-lg border border-gray-200 overflow-hidden">
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-blue-50 to-cyan-50 border-b border-gray-200 px-5 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-lg flex items-center justify-center">
+                        <span class="text-2xl">✨</span>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-800">Saved Effects</h3>
+                        <p class="text-xs text-gray-600">Effects yang sudah disimpan • Bisa dipakai di Choreography Editor</p>
+                    </div>
+                </div>
+                <span class="px-3 py-1 bg-blue-600 text-white rounded-full text-sm font-bold">{{ $savedEffects->count() }}</span>
+            </div>
+        </div>
+
+        <!-- Effects Grid -->
+        <div class="p-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                @foreach($savedEffects as $effect)
+                    <div class="bg-white border-2 border-gray-200 rounded-lg p-4 hover:border-blue-400 hover:shadow-md transition">
+                        <div class="flex items-start gap-3">
+                            <!-- Color Preview -->
+                            <div class="w-16 h-16 rounded-lg shadow-lg border-2 border-white flex-shrink-0" style="background-color: rgb({{ $effect->rgb_r }}, {{ $effect->rgb_g }}, {{ $effect->rgb_b }});"></div>
+                            
+                            <!-- Info -->
+                            <div class="flex-1 min-w-0">
+                                <h4 class="text-sm font-bold text-gray-800 truncate">{{ $effect->name }}</h4>
+                                <p class="text-xs text-gray-500 mt-0.5">RGB({{ $effect->rgb_r }}, {{ $effect->rgb_g }}, {{ $effect->rgb_b }})</p>
+                                @if($effect->description)
+                                    <p class="text-xs text-gray-600 mt-1 line-clamp-2">{{ $effect->description }}</p>
+                                @endif
+                                <div class="flex items-center justify-between mt-2">
+                                    <span class="text-xs text-gray-400">{{ $effect->created_at->diffForHumans() }}</span>
+                                    <button wire:click="deleteEffect({{ $effect->id }})" wire:confirm="Delete effect '{{ $effect->name }}'?" class="text-red-500 hover:text-red-700 cursor-pointer">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </div>
+</div>
+@endif
+
 <!-- Note: RGB Control functions are now loaded globally in app.blade.php -->
+
+</div>
+<!-- Close wrapper div -->

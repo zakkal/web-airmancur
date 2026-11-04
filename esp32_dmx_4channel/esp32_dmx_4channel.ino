@@ -7,18 +7,14 @@
 #include <esp_dmx.h>
 
 // WiFi
-const char* WIFI_SSID = "IMTEK";
-const char* WIFI_PASS = "IMTEK2025";
+const char* WIFI_SSID = "zakkal";
+const char* WIFI_PASS = "zakkal0306";
 
 // DMX Configuration
 #define DMX_TX_PIN 16
 #define DMX_RX_PIN 17
 dmx_port_t dmxPort = DMX_NUM_1;
 uint8_t dmxData[513];
-
-// Pump Control (Relay)
-#define PUMP_PIN 25
-bool pumpState = false;
 
 // Web Server
 WebServer server(80);
@@ -40,9 +36,30 @@ struct Channel {
   uint8_t blue;
   uint8_t brightness;
   bool active;
+  bool isLamp;  // NEW: true = RGB lamp (3 DMX), false = pump/single device (1 DMX)
 };
 
 Channel channels[8];  // 8 channels total (2 decoders x 4 channels)
+
+// NEW: Smart Detection - Track channel 1-30 mana yang pompa/lampu
+// true = pump (1 DMX), false = lamp (3 DMX)
+bool channelIsPump[31] = {false};  // Index 0 unused, 1-30 untuk channel
+
+// NEW: Store pump speed untuk channel 1-30
+uint8_t channelSpeed[31] = {0};  // Speed 0-255 untuk channel yang jadi pompa
+
+// NEW: Pump Control via DMX (NOT GPIO!)
+// Pumps use single DMX channel (0-255 for speed/power)
+// Starting after 8 RGB channels (24 DMX addresses)
+// Pump 1 = DMX 25, Pump 2 = DMX 26, etc.
+#define MAX_PUMPS 8
+struct PumpChannel {
+  uint8_t speed;      // 0-255 (0=OFF, 255=FULL)
+  bool active;
+  uint8_t dmxAddress; // DMX address for this pump
+};
+
+PumpChannel pumps[MAX_PUMPS];  // Support up to 8 pumps
 
 // Animation State
 int currentEffect = 0;  // 0 = manual, 1-10 = effects
@@ -69,12 +86,16 @@ void setup() {
     channels[i].blue = 0;
     channels[i].brightness = 100;
     channels[i].active = false;  // Inactive by default
+    channels[i].isLamp = true;   // NEW: Default to lamp (3 DMX channels)
   }
 
-  // Setup Pump
-  pinMode(PUMP_PIN, OUTPUT);
-  digitalWrite(PUMP_PIN, LOW);
-  Serial.println("[OK] Pump relay ready (Pin 25)");
+  // Initialize pumps - ALL OFF, starting at DMX 25
+  for (int i = 0; i < MAX_PUMPS; i++) {
+    pumps[i].speed = 0;           // OFF
+    pumps[i].active = false;
+    pumps[i].dmxAddress = 25 + i; // DMX 25, 26, 27, ...
+  }
+  Serial.println("[OK] 8 Pumps initialized: OFF (DMX 25-32)");
 
   // Setup DMX
   setupDMX();
@@ -110,14 +131,28 @@ void setup() {
   server.on("/api/effect/speed", HTTP_OPTIONS, handleOptions);  // CORS preflight
   server.on("/api/effect/brightness", HTTP_POST, handleMasterBrightness);
   server.on("/api/effect/brightness", HTTP_OPTIONS, handleOptions);  // CORS preflight
+  
+  // NEW: Turn off specific channel
+  server.on("/api/channel/off", HTTP_POST, handleChannelOff);
+  server.on("/api/channel/off", HTTP_OPTIONS, handleOptions);  // CORS preflight
+  
+  // NEW: Pump control via DMX
+  server.on("/api/pump/control", HTTP_POST, handlePumpControl);
+  server.on("/api/pump/control", HTTP_OPTIONS, handleOptions);  // CORS preflight
+  
+  // OLD: GPIO pump control (deprecated, kept for backwards compatibility)
   server.on("/api/pump/on", HTTP_POST, handlePumpOn);
   server.on("/api/pump/on", HTTP_OPTIONS, handleOptions);  // CORS preflight
   server.on("/api/pump/off", HTTP_POST, handlePumpOff);
   server.on("/api/pump/off", HTTP_OPTIONS, handleOptions);  // CORS preflight
   server.on("/api/pump/toggle", HTTP_POST, handlePumpToggle);
   server.on("/api/pump/toggle", HTTP_OPTIONS, handleOptions);  // CORS preflight
+  
   server.on("/api/status", HTTP_GET, handleStatus);
   server.on("/api/status", HTTP_OPTIONS, handleOptions);  // CORS preflight
+  
+  // DEBUG: DMX values endpoint
+  server.on("/api/dmx-debug", HTTP_GET, handleDMXDebug);
   
   server.begin();
   
@@ -343,28 +378,59 @@ void handleChannelColor() {
   }
   
   String body = server.arg("plain");
-  int ch = 0, r = 0, g = 0, b = 0;
   
-  int chPos = body.indexOf("\"channel\":");
-  int rPos = body.indexOf("\"r\":");
-  int gPos = body.indexOf("\"g\":");
-  int bPos = body.indexOf("\"b\":");
+  // Parse decoder, channel, and RGB values
+  int decoder = 0, channel = 0, r = 0, g = 0, b = 0;
   
-  if (chPos > 0) ch = body.substring(chPos + 10, body.indexOf(",", chPos)).toInt();
-  if (rPos > 0) r = body.substring(rPos + 4, body.indexOf(",", rPos)).toInt();
-  if (gPos > 0) g = body.substring(gPos + 4, body.indexOf(",", gPos)).toInt();
-  if (bPos > 0) b = body.substring(bPos + 4, body.indexOf("}", bPos)).toInt();
-  
-  if (ch >= 1 && ch <= 8) {
-    channels[ch - 1].red = r;
-    channels[ch - 1].green = g;
-    channels[ch - 1].blue = b;
-    channels[ch - 1].active = true;  // Set active when color is set
-    Serial.printf("CH%d color: R%d G%d B%d\n", ch, r, g, b);
-    updateDMX();  // CRITICAL: Send to DMX immediately!
+  int decPos = body.indexOf("\"decoder\":");
+  if (decPos > 0) {
+    int commaPos = body.indexOf(",", decPos);
+    decoder = body.substring(decPos + 10, commaPos).toInt();
   }
   
-  server.send(200, "application/json", "{\"status\":\"ok\"}");
+  int chPos = body.indexOf("\"channel\":");
+  if (chPos > 0) {
+    int commaPos = body.indexOf(",", chPos);
+    channel = body.substring(chPos + 10, commaPos).toInt();
+  }
+  
+  int rPos = body.indexOf("\"r\":");
+  if (rPos > 0) {
+    int commaPos = body.indexOf(",", rPos);
+    r = body.substring(rPos + 4, commaPos).toInt();
+  }
+  
+  int gPos = body.indexOf("\"g\":");
+  if (gPos > 0) {
+    int commaPos = body.indexOf(",", gPos);
+    g = body.substring(gPos + 4, commaPos).toInt();
+  }
+  
+  int bPos = body.indexOf("\"b\":");
+  if (bPos > 0) {
+    int bracePos = body.indexOf("}", bPos);
+    b = body.substring(bPos + 4, bracePos).toInt();
+  }
+  
+  // Calculate channel index (0-7) from decoder+channel
+  int channelIndex = -1;
+  if (decoder > 0 && channel > 0) {
+    channelIndex = ((decoder - 1) * 4) + (channel - 1);
+    if (channelIndex >= 8) channelIndex = -1;  // Invalid
+  }
+  
+  if (channelIndex >= 0 && channelIndex < 8) {
+    channels[channelIndex].isLamp = true;  // Mark as LAMP (3 DMX)
+    channels[channelIndex].red = constrain(r, 0, 255);
+    channels[channelIndex].green = constrain(g, 0, 255);
+    channels[channelIndex].blue = constrain(b, 0, 255);
+    channels[channelIndex].active = true;  // Set active when color is set
+    Serial.printf("Channel %d (Decoder %d, Ch %d) color: R%d G%d B%d [LAMP MODE - 3 DMX]\n", channelIndex, decoder, channel, r, g, b);
+    updateDMX();  // CRITICAL: Send to DMX immediately!
+    server.send(200, "application/json", "{\"status\":\"ok\"}");
+  } else {
+    server.send(400, "application/json", "{\"error\":\"invalid channel\"}");
+  }
 }
 
 void handleChannelBrightness() {
@@ -462,7 +528,6 @@ void handleStatus() {
   json += "\"rssi\":" + String(WiFi.RSSI()) + ",";
   json += "\"active_channels\":" + String(countActiveChannels()) + ",";
   json += "\"effect_running\":" + String(effectRunning ? "true" : "false") + ",";
-  json += "\"pump_state\":" + String(pumpState ? "true" : "false") + ",";
   json += "\"channels\":[";
   
   for (int i = 0; i < 8; i++) {
@@ -472,6 +537,50 @@ void handleStatus() {
     json += ",\"g\":" + String(channels[i].green);
     json += ",\"b\":" + String(channels[i].blue);
     json += ",\"brightness\":" + String(channels[i].brightness) + "}";
+  }
+  
+  json += "],\"pumps\":[";
+  
+  // Add pump status
+  for (int i = 0; i < MAX_PUMPS; i++) {
+    if (i > 0) json += ",";
+    json += "{\"active\":" + String(pumps[i].active ? "true" : "false");
+    json += ",\"speed\":" + String(pumps[i].speed);
+    json += ",\"dmx\":" + String(pumps[i].dmxAddress) + "}";
+  }
+  
+  json += "]}";
+  server.send(200, "application/json", json);
+}
+
+// DEBUG: Show DMX values for ALL addresses (1-32)
+void handleDMXDebug() {
+  server.sendHeader("Access-Control-Allow-Origin", "*");
+  
+  String json = "{\"dmx_values\":[";
+  
+  // Show DMX 1-32 (8 RGB channels + 8 pumps)
+  for (int i = 1; i <= 32; i++) {
+    if (i > 1) json += ",";
+    json += "{\"addr\":" + String(i);
+    json += ",\"val\":" + String(dmxData[i]);
+    
+    // Add label
+    if (i >= 1 && i <= 24 && (i-1) % 3 == 0) {
+      int ch = ((i-1) / 3) + 1;
+      json += ",\"label\":\"CH" + String(ch) + "-R\"";
+    } else if (i >= 1 && i <= 24 && (i-1) % 3 == 1) {
+      int ch = ((i-2) / 3) + 1;
+      json += ",\"label\":\"CH" + String(ch) + "-G\"";
+    } else if (i >= 1 && i <= 24 && (i-1) % 3 == 2) {
+      int ch = ((i-3) / 3) + 1;
+      json += ",\"label\":\"CH" + String(ch) + "-B\"";
+    } else if (i >= 25 && i <= 32) {
+      int pumpNum = i - 24;
+      json += ",\"label\":\"PUMP" + String(pumpNum) + "\"";
+    }
+    
+    json += "}";
   }
   
   json += "]}";
@@ -487,14 +596,89 @@ void handleOptions() {
   server.send(204);  // No Content
 }
 
+// NEW: Pump control via DMX (replaces old GPIO control)
+void handlePumpControl() {
+  // CORS headers
+  server.sendHeader("Access-Control-Allow-Origin", "*");
+  server.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  server.sendHeader("Access-Control-Allow-Headers", "Content-Type");
+  
+  if (!server.hasArg("plain")) {
+    server.send(400, "application/json", "{\"error\":\"no body\"}");
+    return;
+  }
+  
+  String body = server.arg("plain");
+  int pumpId = 0, speed = 0;
+  int decoder = 0, channel = 0;
+  
+  // Parse JSON manually
+  int pumpPos = body.indexOf("\"pump_id\":");
+  int speedPos = body.indexOf("\"speed\":");
+  int decPos = body.indexOf("\"decoder\":");
+  int chPos = body.indexOf("\"channel\":");
+  
+  if (pumpPos > 0) pumpId = body.substring(pumpPos + 10, body.indexOf(",", pumpPos)).toInt();
+  if (speedPos > 0) speed = body.substring(speedPos + 8, body.indexOf(",", speedPos) > 0 ? body.indexOf(",", speedPos) : body.indexOf("}", speedPos)).toInt();
+  
+  // NEW: Parse decoder and channel (optional)
+  if (decPos > 0) decoder = body.substring(decPos + 10, body.indexOf(",", decPos)).toInt();
+  if (chPos > 0) channel = body.substring(chPos + 10, body.indexOf(",", chPos) > 0 ? body.indexOf(",", chPos) : body.indexOf("}", chPos)).toInt();
+  
+  // NEW: If decoder+channel provided, use channels[] array instead of pumps[]
+  int channelIndex = -1;
+  if (decoder > 0 && channel > 0) {
+    // Channel 10 = arbitrary, ga harus dalam range 0-7
+    // Langsung pakai channel number sebagai index pompa
+    channelIndex = channel - 1;  // Channel 10 → index 9
+    
+    // Extend channels[] kalau perlu (tapi kita pakai channel langsung sebagai DMX address)
+    // Jadi channel 10 → kirim DMX 10
+  }
+  
+  if (decoder > 0 && channel > 0 && channel <= 30) {
+    // NEW: Smart Detection - Mark this channel as PUMP
+    channelIsPump[channel] = true;
+    channelSpeed[channel] = constrain(speed, 0, 255);
+    
+    Serial.printf("✓ Pump at Channel %d (Decoder %d): Speed %d/255 → DMX %d [PUMP MODE - 1 DMX]\n", 
+                  channel, decoder, speed, channel);
+    
+    updateDMX();  // Send to DMX immediately (will check channelIsPump flag)
+    server.send(200, "application/json", "{\"status\":\"ok\"}");
+    return;
+  }
+  
+  // OLD: Fallback to pumps[] array for pump_id (backwards compatibility)
+  int pumpIndex = -1;
+  if (pumpId >= 1 && pumpId <= MAX_PUMPS) {
+    pumpIndex = pumpId - 1;
+  }
+  
+  // Set pump speed
+  if (pumpIndex >= 0 && pumpIndex < MAX_PUMPS) {
+    pumps[pumpIndex].speed = constrain(speed, 0, 255);
+    pumps[pumpIndex].active = (speed > 0);
+    
+    Serial.printf("Pump Index %d: %d/255 (DMX %d)\n", pumpIndex, speed, pumps[pumpIndex].dmxAddress);
+    updateDMX();  // Send to DMX immediately
+    server.send(200, "application/json", "{\"status\":\"ok\"}");
+  } else {
+    server.send(400, "application/json", "{\"error\":\"invalid pump config\"}");
+  }
+}
+
+// OLD GPIO pump handlers - DEPRECATED (kept for backwards compatibility)
 void handlePumpOn() {
   // CORS headers
   server.sendHeader("Access-Control-Allow-Origin", "*");
   server.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   
-  pumpState = true;
-  digitalWrite(PUMP_PIN, HIGH);
-  Serial.println("Pump ON");
+  Serial.println("⚠️ OLD handlePumpOn - use /api/pump/control instead");
+  // Turn on Pump 1 via DMX
+  pumps[0].speed = 255;
+  pumps[0].active = true;
+  updateDMX();
   server.send(200, "application/json", "{\"status\":\"ok\",\"pump\":\"on\"}");
 }
 
@@ -503,17 +687,22 @@ void handlePumpOff() {
   server.sendHeader("Access-Control-Allow-Origin", "*");
   server.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   
-  pumpState = false;
-  digitalWrite(PUMP_PIN, LOW);
-  Serial.println("Pump OFF");
+  Serial.println("⚠️ OLD handlePumpOff - use /api/pump/control instead");
+  // Turn off Pump 1 via DMX
+  pumps[0].speed = 0;
+  pumps[0].active = false;
+  updateDMX();
   server.send(200, "application/json", "{\"status\":\"ok\",\"pump\":\"off\"}");
 }
 
 void handlePumpToggle() {
-  pumpState = !pumpState;
-  digitalWrite(PUMP_PIN, pumpState ? HIGH : LOW);
-  Serial.printf("Pump %s\n", pumpState ? "ON" : "OFF");
-  server.send(200, "application/json", "{\"status\":\"ok\",\"pump\":\"" + String(pumpState ? "on" : "off") + "\"}");
+  Serial.println("⚠️ OLD handlePumpToggle - use /api/pump/control instead");
+  // Toggle Pump 1
+  pumps[0].active = !pumps[0].active;
+  pumps[0].speed = pumps[0].active ? 255 : 0;
+  updateDMX();
+  Serial.printf("Pump 1: %s\n", pumps[0].active ? "ON" : "OFF");
+  server.send(200, "application/json", "{\"status\":\"ok\",\"pump\":\"" + String(pumps[0].active ? "on" : "off") + "\"}");
 }
 
 void handleEffectStart() {
@@ -528,19 +717,85 @@ void handleEffectStart() {
   }
   
   String body = server.arg("plain");
-  int effPos = body.indexOf("\"effect\":");
   
-  if (effPos > 0) {
-    currentEffect = body.substring(effPos + 9, body.indexOf("}", effPos)).toInt();
-    effectRunning = true;
-    effectStep = 0;
+  // Parse effect ID
+  int effPos = body.indexOf("\"effect\":");
+  if (effPos < 0) {
+    server.send(400, "application/json", "{\"error\":\"no effect\"}");
+    return;
+  }
+  
+  // NEW: Parse decoder and channel (optional, default to channel 0 = all channels)
+  int decoder = 0;
+  int channel = 0;
+  
+  int decPos = body.indexOf("\"decoder\":");
+  if (decPos > 0) {
+    decoder = body.substring(decPos + 10, body.indexOf(",", decPos)).toInt();
+  }
+  
+  int chPos = body.indexOf("\"channel\":");
+  if (chPos > 0) {
+    channel = body.substring(chPos + 10, body.indexOf(",", chPos)).toInt();
+  }
+  
+  // NEW: Parse custom RGB (for custom effects)
+  int rgbR = -1, rgbG = -1, rgbB = -1;
+  int rgbRPos = body.indexOf("\"rgb_r\":");
+  if (rgbRPos > 0) {
+    rgbR = body.substring(rgbRPos + 8, body.indexOf(",", rgbRPos)).toInt();
+    int rgbGPos = body.indexOf("\"rgb_g\":");
+    rgbG = body.substring(rgbGPos + 8, body.indexOf(",", rgbGPos)).toInt();
+    int rgbBPos = body.indexOf("\"rgb_b\":");
+    rgbB = body.substring(rgbBPos + 8, body.indexOf(",", rgbBPos)).toInt();
+  }
+  
+  currentEffect = body.substring(effPos + 9, body.indexOf(",", effPos)).toInt();
+  effectRunning = true;
+  effectStep = 0;
+  
+  // Calculate channel index (0-7) from decoder+channel
+  int channelIndex = -1;
+  if (decoder > 0 && channel > 0) {
+    // Map decoder+channel to channel index (0-7)
+    channelIndex = ((decoder - 1) * 4) + (channel - 1);
+    if (channelIndex >= 8) channelIndex = -1;  // Invalid
+  }
+  
+  // Turn on ONLY the specified channel (or ALL if channel=0)
+  if (channelIndex >= 0 && channelIndex < 8) {
+    // Single channel mode - ONLY activate this specific channel
+    // Other channels remain in their current state (multi-channel support)
+    channels[channelIndex].isLamp = true;  // Mark as LAMP (3 DMX)
+    channels[channelIndex].active = true;
+    channels[channelIndex].brightness = 100;
     
-    // IMPORTANT: Turn on ALL 8 channels for effects
-    for (int i = 0; i < 8; i++) {
-      channels[i].active = true;
-      channels[i].brightness = 100;  // Full brightness
+    // NEW: Mark this channel as LAMP (not pump)
+    if (channel > 0 && channel <= 30) {
+      channelIsPump[channel] = false;  // This is a LAMP
     }
     
+    // Set custom RGB if provided
+    if (rgbR >= 0) {
+      channels[channelIndex].red = rgbR;
+      channels[channelIndex].green = rgbG;
+      channels[channelIndex].blue = rgbB;
+    }
+    
+    Serial.printf("Effect %d started on Channel %d (Decoder %d, Ch %d) [LAMP MODE - 3 DMX]\n", currentEffect, channelIndex, decoder, channel);
+  } else {
+    // ALL channels mode (backwards compatibility)
+    // Reset all channels first when activating all
+    for (int i = 0; i < 8; i++) {
+      channels[i].isLamp = true;  // Mark all as LAMP
+      channels[i].active = true;
+      channels[i].brightness = 100;
+      
+      // Mark channels 1-8 as lamps
+      if (i + 1 <= 30) {
+        channelIsPump[i + 1] = false;
+      }
+    }
     Serial.printf("Effect %d started - All 8 channels ON\n", currentEffect);
   }
   
@@ -557,6 +812,62 @@ void handleEffectStop() {
   Serial.println("Effect stopped");
   server.send(200, "application/json", "{\"status\":\"ok\"}");
 }
+
+void handleChannelOff() {
+  // CORS headers
+  server.sendHeader("Access-Control-Allow-Origin", "*");
+  server.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  server.sendHeader("Access-Control-Allow-Headers", "Content-Type");
+  
+  if (!server.hasArg("plain")) {
+    server.send(400, "application/json", "{\"error\":\"no body\"}");
+    return;
+  }
+  
+  String body = server.arg("plain");
+  
+  // Parse decoder and channel
+  int decoder = 0;
+  int channel = 0;
+  
+  int decPos = body.indexOf("\"decoder\":");
+  if (decPos > 0) {
+    decoder = body.substring(decPos + 10, body.indexOf(",", decPos)).toInt();
+  }
+  
+  int chPos = body.indexOf("\"channel\":");
+  if (chPos > 0) {
+    channel = body.substring(chPos + 10).toInt();  // No comma after, might be last param
+    // Try to find comma or closing brace
+    int commaPos = body.indexOf(",", chPos);
+    int bracePos = body.indexOf("}", chPos);
+    int endPos = (commaPos > 0 && commaPos < bracePos) ? commaPos : bracePos;
+    if (endPos > chPos) {
+      channel = body.substring(chPos + 10, endPos).toInt();
+    }
+  }
+  
+  // Calculate channel index (0-7) from decoder+channel
+  int channelIndex = -1;
+  if (decoder > 0 && channel > 0) {
+    channelIndex = ((decoder - 1) * 4) + (channel - 1);
+    if (channelIndex >= 8) channelIndex = -1;  // Invalid
+  }
+  
+  if (channelIndex >= 0 && channelIndex < 8) {
+    // Turn off this specific channel
+    channels[channelIndex].active = false;
+    channels[channelIndex].red = 0;
+    channels[channelIndex].green = 0;
+    channels[channelIndex].blue = 0;
+    
+    Serial.printf("Channel %d turned OFF (Decoder %d, Ch %d)\n", channelIndex, decoder, channel);
+    server.send(200, "application/json", "{\"status\":\"ok\"}");
+  } else {
+    server.send(400, "application/json", "{\"error\":\"invalid channel\"}");
+  }
+}
+
 
 void handleEffectSpeed() {
   // CORS headers
@@ -611,34 +922,47 @@ int countActiveChannels() {
 }
 
 void updateDMX() {
-  // 8 channels total = 24 DMX channels (8 x 3 RGB)
-  // Decoder 1: CH 1-4 = DMX 1-12
-  // Decoder 2: CH 5-8 = DMX 13-24
+  // NEW: Smart Detection untuk channel 1-30
+  // Loop semua possible DMX addresses dan cek apakah itu pompa atau lampu
   
-  // Update all 8 channels (both decoders) in one batch
-  for (int i = 0; i < 8; i++) {
-    int dmxAddr = (i * 3) + 1;
-    
-    if (channels[i].active) {
-      float bright = (channels[i].brightness / 100.0) * (masterBrightness / 100.0);
-      
-      // IMPORTANT: Cast to uint8_t to prevent overflow
-      uint8_t red = (uint8_t)(channels[i].red * bright);
-      uint8_t green = (uint8_t)(channels[i].green * bright);
-      uint8_t blue = (uint8_t)(channels[i].blue * bright);
-      
-      dmxData[dmxAddr]     = red;
-      dmxData[dmxAddr + 1] = green;
-      dmxData[dmxAddr + 2] = blue;
+  // Clear all DMX data first
+  for (int i = 1; i <= 84; i++) {
+    dmxData[i] = 0;
+  }
+  
+  // Process channels 1-30 dengan smart detection
+  for (int ch = 1; ch <= 30; ch++) {
+    if (channelIsPump[ch]) {
+      // PUMP MODE: Kirim 1 DMX aja (channel number = DMX address)
+      dmxData[ch] = channelSpeed[ch];
     } else {
-      dmxData[dmxAddr]     = 0;
-      dmxData[dmxAddr + 1] = 0;
-      dmxData[dmxAddr + 2] = 0;
+      // LAMP MODE: Cek apakah channel ini aktif di channels[] array
+      // Channel 1-8 mapped ke channels[0-7]
+      if (ch >= 1 && ch <= 8) {
+        int idx = ch - 1;
+        if (channels[idx].active) {
+          int dmxAddr = (ch - 1) * 3 + 1;
+          float bright = (channels[idx].brightness / 100.0) * (masterBrightness / 100.0);
+          
+          dmxData[dmxAddr]     = (uint8_t)(channels[idx].red * bright);
+          dmxData[dmxAddr + 1] = (uint8_t)(channels[idx].green * bright);
+          dmxData[dmxAddr + 2] = (uint8_t)(channels[idx].blue * bright);
+        }
+      }
+      // Channel 9-30: ga ada di channels[] array, skip
     }
   }
   
-  // Send DMX packet with optimal timing
-  // 44Hz refresh rate (standard DMX)
+  // Process legacy pumps[] array (DMX 25-32)
+  for (int i = 0; i < MAX_PUMPS; i++) {
+    int dmxAddr = pumps[i].dmxAddress;
+    if (pumps[i].active && pumps[i].speed > 0 && !channelIsPump[dmxAddr]) {
+      // Only set if not already set by smart detection
+      dmxData[dmxAddr] = pumps[i].speed;
+    }
+  }
+  
+  // Send DMX packet
   dmx_write(dmxPort, dmxData, 513);
   dmx_send(dmxPort, 513);
   dmx_wait_sent(dmxPort, DMX_TIMEOUT_TICK);
@@ -690,39 +1014,46 @@ void runEffect() {
 }
 
 void effectRainbow() {
-  // SLOWER hue change for decoder 2 stability
-  int hue = (effectStep * 2) % 360;  // Changed from *4 to *2 (slower)
+  // Only apply to ACTIVE channels (per-channel control)
+  int hue = (effectStep * 2) % 360;
   for (int i = 0; i < 8; i++) {
-    int h = (hue + (i * 45)) % 360;  // 45 degrees per channel (8 channels)
+    if (!channels[i].active) continue;  // Skip inactive channels
+    
+    int h = (hue + (i * 45)) % 360;
     HSVtoRGB(h, 100, 100, &channels[i].red, &channels[i].green, &channels[i].blue);
-    channels[i].active = true;  // Ensure active
   }
 }
 
 void effectStrobe() {
+  // Only apply to ACTIVE channels (per-channel control)
   bool on = (effectStep % 2) == 0;
   for (int i = 0; i < 8; i++) {
+    if (!channels[i].active) continue;  // Skip inactive channels
+    
     channels[i].red = on ? 255 : 0;
     channels[i].green = on ? 255 : 0;
     channels[i].blue = on ? 255 : 0;
-    channels[i].active = true;  // Ensure active
   }
 }
 
 void effectFade() {
-  // SLOWER fade for decoder 2 stability
-  int brightness = (sin((effectStep * 0.05)) + 1.0) * 127.5;  // Changed from 0.1 to 0.05 (slower)
+  // Only apply to ACTIVE channels (per-channel control)
+  int brightness = (sin((effectStep * 0.05)) + 1.0) * 127.5;
   for (int i = 0; i < 8; i++) {
+    if (!channels[i].active) continue;  // Skip inactive channels
+    
     channels[i].red = brightness;
     channels[i].green = brightness;
     channels[i].blue = brightness;
-    channels[i].active = true;  // Ensure active
   }
 }
 
 void effectChase() {
-  int active = effectStep % 8;  // 8 channels
+  // Only apply to ACTIVE channels (per-channel control)
+  int active = effectStep % 8;
   for (int i = 0; i < 8; i++) {
+    if (!channels[i].active) continue;  // Skip inactive channels
+    
     if (i == active) {
       channels[i].red = 255;
       channels[i].green = 255;
@@ -732,14 +1063,15 @@ void effectChase() {
       channels[i].green = 0;
       channels[i].blue = 0;
     }
-    channels[i].active = true;  // Ensure active
   }
 }
 
 void effectBlink() {
+  // Only apply to ACTIVE channels (per-channel control)
   int phase = effectStep % 4;
-  // All 8 channels blink together with color cycle
   for (int i = 0; i < 8; i++) {
+    if (!channels[i].active) continue;  // Skip inactive channels
+    
     if (phase == 0) {
       channels[i].red = 255; channels[i].green = 0; channels[i].blue = 0;
     } else if (phase == 1) {
@@ -749,66 +1081,63 @@ void effectBlink() {
     } else {
       channels[i].red = 0; channels[i].green = 0; channels[i].blue = 0;
     }
-    channels[i].active = true;  // Ensure active
   }
 }
 
 void effectWave() {
-  // SLOWER wave effect for decoder 2 stability
-  // Wave effect across all 8 channels
+  // Only apply to ACTIVE channels (per-channel control)
   for (int i = 0; i < 8; i++) {
-    int brightness = (sin((effectStep * 0.05) + (i * 1.5)) + 1.0) * 127.5;  // Changed from 0.1 to 0.05 (slower)
+    if (!channels[i].active) continue;  // Skip inactive channels
+    
+    int brightness = (sin((effectStep * 0.05) + (i * 1.5)) + 1.0) * 127.5;
     channels[i].red = brightness;
     channels[i].green = brightness / 2;
     channels[i].blue = 255 - brightness;
-    channels[i].active = true;  // Ensure active
   }
 }
 
 void effectFire() {
-  // Fire effect across all 8 channels
+  // Only apply to ACTIVE channels (per-channel control)
   for (int i = 0; i < 8; i++) {
+    if (!channels[i].active) continue;  // Skip inactive channels
+    
     int flicker = random(200, 255);
     channels[i].red = flicker;
     channels[i].green = flicker / 3;
     channels[i].blue = 0;
-    channels[i].active = true;  // Ensure active
   }
 }
 
 void effectOcean() {
-  // SLOWER wave for decoder 2 stability
-  // Ocean wave effect across all 8 channels
+  // Only apply to ACTIVE channels (per-channel control)
   for (int i = 0; i < 8; i++) {
-    int wave = (sin((effectStep * 0.05) + (i * 0.8)) + 1.0) * 127.5;  // Changed from 0.1 to 0.05 (slower)
+    if (!channels[i].active) continue;  // Skip inactive channels
+    
+    int wave = (sin((effectStep * 0.05) + (i * 0.8)) + 1.0) * 127.5;
     channels[i].red = 0;
     channels[i].green = wave / 2;
     channels[i].blue = 150 + wave / 2;
-    channels[i].active = true;  // Ensure active
   }
 }
 
 void effectPolice() {
+  // Only apply to ACTIVE channels (per-channel control)
   bool side = (effectStep / 2) % 2;
   
-  // SYNC MODE: Both decoders switch color together
-  // 8 channels: ALL red or ALL blue at same time
-  // No flickering, solid color transitions
-  
   for (int i = 0; i < 8; i++) {
+    if (!channels[i].active) continue;  // Skip inactive channels
+    
     if (side) {
-      // All channels RED
+      // RED
       channels[i].red = 255;
       channels[i].green = 0;
       channels[i].blue = 0;
     } else {
-      // All channels BLUE
+      // BLUE
       channels[i].red = 0;
       channels[i].green = 0;
       channels[i].blue = 255;
     }
-    // Ensure channel is active
-    channels[i].active = true;
   }
 }
 

@@ -24,6 +24,18 @@
     .group:hover .marquee-text {
         animation-duration: 5s;
     }
+    
+    /* Slide in animation for notifications */
+    @keyframes slideInRight {
+        from {
+            transform: translateX(400px);
+            opacity: 0;
+        }
+        to {
+            transform: translateX(0);
+            opacity: 1;
+        }
+    }
 </style>
 
 <div class="space-y-8" x-data="{ 
@@ -61,6 +73,34 @@
                     <span>Buat Show Baru</span>
                 </a>
             </div>
+        </div>
+    </div>
+
+    <!-- Enable Audio Banner - Show Once Until Enabled -->
+    <div id="enable-audio-banner" 
+         style="display: none;"
+         class="bg-gradient-to-r from-orange-500 to-red-500 border-2 border-orange-300 p-6 rounded-2xl shadow-2xl animate-pulse">
+        <div class="flex justify-between items-center">
+            <div class="flex items-center space-x-4">
+                <div class="w-14 h-14 bg-white rounded-xl flex items-center justify-center shadow-lg">
+                    <svg class="w-8 h-8 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                    </svg>
+                </div>
+                <div class="flex-1">
+                    <p class="text-white font-bold text-xl mb-1">🎵 Audio Auto-Play Perlu Diaktifkan</p>
+                    <p class="text-orange-100 text-sm">Klik tombol di sebelah kanan untuk enable audio auto-play. Setelah diklik sekali, semua schedule akan auto-play tanpa perlu klik lagi.</p>
+                </div>
+            </div>
+            <button type="button"
+                    id="enable-audio-btn"
+                    onclick="enableAudioAutoplay()"
+                    class="px-8 py-4 bg-white hover:bg-gray-100 text-orange-600 rounded-xl font-bold text-lg transition-all shadow-2xl hover:shadow-orange-500/50 flex items-center space-x-3 cursor-pointer active:scale-95 border-2 border-orange-200">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <span>Aktifkan Audio</span>
+            </button>
         </div>
     </div>
 
@@ -178,17 +218,22 @@
                         <span class="text-xs">Edit</span>
                     </a>
                     <button type="button"
-                            wire:click="deleteShow({{ $show->id }})"
-                            wire:confirm="Are you sure you want to delete this show?"
-                            wire:loading.attr="disabled"
-                            wire:loading.class="opacity-50"
+                            onclick="
+                                if(confirm('Are you sure you want to delete this show? This action cannot be undone.')) { 
+                                    // Hide card immediately for instant feedback
+                                    this.closest('.bg-white').style.opacity = '0.5';
+                                    this.closest('.bg-white').style.pointerEvents = 'none';
+                                    
+                                    // Call Livewire delete
+                                    @this.deleteShow({{ $show->id }}).then(() => {
+                                        // Remove card from DOM after Livewire confirms
+                                        this.closest('.bg-white').remove();
+                                    });
+                                }
+                            "
                             class="px-2 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-md transition text-xs font-semibold border border-red-200 cursor-pointer active:scale-95">
-                        <svg wire:loading.remove wire:target="deleteShow({{ $show->id }})" class="w-4 h-4 mx-auto mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg class="w-4 h-4 mx-auto mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                        </svg>
-                        <svg wire:loading wire:target="deleteShow({{ $show->id }})" class="animate-spin w-4 h-4 mx-auto mb-0.5" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                         </svg>
                         <span class="text-xs">Delete</span>
                     </button>
@@ -515,3 +560,1093 @@
         </div>
     </div>
 </div>
+
+
+<script>
+// ===================================================================
+// AUTO-PLAY SCHEDULED SHOWS - BULLETPROOF VERSION v2
+// ===================================================================
+// CRITICAL FIX: Separate audio and lights completely
+// LIGHTS MUST WORK even if audio or network fails
+// NO service worker, NO caching issues
+
+// Use window scope to prevent duplicate declaration errors
+window.scheduleCheckInterval = window.scheduleCheckInterval || null;
+window.playedSchedules = window.playedSchedules || new Set();
+window.lastCheckHadSchedules = window.lastCheckHadSchedules || false;
+
+function startScheduleAutoCheck() {
+    console.log('[Schedule Auto-Play] ✅ ENABLED - Bulletproof v2');
+    console.log('[Schedule Auto-Play] 💡 Lights and audio are INDEPENDENT');
+    console.log('[Schedule Auto-Play] ⏰ Checking every 5 seconds');
+    
+    // Clear existing interval if any
+    if (window.scheduleCheckInterval) {
+        clearInterval(window.scheduleCheckInterval);
+    }
+    
+    // Wait for Livewire to initialize
+    setTimeout(() => {
+        checkAndPlayScheduledShows();
+        
+        // Check every 5 seconds
+        window.scheduleCheckInterval = setInterval(() => {
+            checkAndPlayScheduledShows();
+        }, 5000);
+    }, 2000);
+}
+
+async function checkAndPlayScheduledShows() {
+    try {
+        // Check if Livewire is ready
+        if (typeof @this === 'undefined' || !@this) {
+            return;
+        }
+        
+        const schedules = await @this.call('checkPendingSchedules');
+        
+        if (!schedules || schedules.length === 0) {
+            if (lastCheckHadSchedules) {
+                console.log('[Schedule Auto-Play] ℹ️ No pending schedules');
+                lastCheckHadSchedules = false;
+            }
+            return;
+        }
+        
+        lastCheckHadSchedules = true;
+        const now = Date.now();
+        
+        for (const schedule of schedules) {
+            const scheduleKey = `${schedule.id}_${schedule.scheduled_at}`;
+            
+            if (window.playedSchedules.has(scheduleKey)) {
+                continue;
+            }
+            
+            const scheduledTime = new Date(schedule.scheduled_at).getTime();
+            const diffMs = scheduledTime - now;
+            const diffSeconds = Math.round(diffMs / 1000);
+            
+            // DEBUG: Log timing for every schedule
+            console.log(`[Schedule Auto-Play] 🔍 Schedule #${schedule.id} "${schedule.show_name}": diffSeconds=${diffSeconds}s`);
+            
+            // PRELOAD AUDIO 40 seconds before schedule time (earlier than countdown)
+            // This ensures audio is FULLY LOADED when countdown reaches 0
+            if (diffSeconds > 0 && diffSeconds <= 45 && schedule.audio_file) {
+                const preloadKey = `preload_${schedule.id}`;
+                
+                if (!window[preloadKey]) {
+                    let audioUrl = schedule.audio_file;
+                    
+                    // NORMALIZE URL: Convert to FAST API route
+                    // Extract filename from path (e.g., "audio/123.mp3" -> "123.mp3")
+                    const filename = audioUrl.split('/').pop();
+                    
+                    // Use FAST API route instead of symlink
+                    audioUrl = `/api/audio/${filename}`;
+                    
+                    console.log(`[Schedule Auto-Play] 📥 PRELOADING audio "${schedule.show_name}" (${diffSeconds}s until play)`);
+                    console.log(`[Schedule Auto-Play] 📥 Audio URL: ${audioUrl}`);
+                    console.log(`[Schedule Auto-Play] 📥 Original audio_file: ${schedule.audio_file}`);
+                    console.log(`[Schedule Auto-Play] 🔍 URL Type: ${typeof audioUrl}, Starts with /: ${audioUrl.startsWith('/')}`);
+                    
+                    const preloadAudio = new Audio();
+                    preloadAudio.src = audioUrl;
+                    preloadAudio.preload = 'auto';
+                    preloadAudio.volume = 1.0;
+                    
+                    // NO NEED crossOrigin for same-origin audio (localhost to localhost)
+                    // preloadAudio.crossOrigin = 'anonymous'; // REMOVED - causes CORS error
+                    
+                    // Start loading immediately
+                    preloadAudio.load();
+                    
+                    console.log(`[Schedule Auto-Play] 🎵 Preload started - ReadyState: ${preloadAudio.readyState}, NetworkState: ${preloadAudio.networkState}`);
+                    
+                    // Monitor loading progress
+                    preloadAudio.addEventListener('loadeddata', () => {
+                        console.log(`[Schedule Auto-Play] 📊 Audio data loaded (readyState: ${preloadAudio.readyState})`);
+                    });
+                    
+                    preloadAudio.addEventListener('canplaythrough', () => {
+                        console.log(`[Schedule Auto-Play] ✅ Audio FULLY loaded and ready to play! (readyState: ${preloadAudio.readyState})`);
+                    });
+                    
+                    preloadAudio.addEventListener('error', (e) => {
+                        console.error(`[Schedule Auto-Play] ❌ Audio preload error:`, preloadAudio.error);
+                        console.error(`[Schedule Auto-Play] ❌ Error code:`, preloadAudio.error?.code);
+                        console.error(`[Schedule Auto-Play] ❌ Error message:`, preloadAudio.error?.message);
+                        console.error(`[Schedule Auto-Play] ❌ Audio URL:`, audioUrl);
+                        
+                        // Don't store failed preload
+                        delete window[preloadKey];
+                    });
+                    
+                    // Store globally
+                    window[preloadKey] = preloadAudio;
+                    
+                    console.log(`[Schedule Auto-Play] ⏳ Audio preloading started... (will be ready in ~10-15s)`);
+                }
+            }
+            
+            // Only log when within 30 seconds
+            if (Math.abs(diffSeconds) <= 30 && diffSeconds > 0) {
+                console.log(`[Schedule Auto-Play] ⏰ "${schedule.show_name}" in ${diffSeconds}s`);
+            }
+            
+            // PRECISE TIMING: Detect within ±60 second window (diperlebar dari ±15)
+            // Ini untuk handle jika browser tab tidak aktif atau system lag
+            if (diffSeconds >= -60 && diffSeconds <= 30) {
+                
+                // If we're EARLY (positive diffSeconds), wait until exact time
+                if (diffSeconds > 0) {
+                    console.log(`[Schedule Auto-Play] ⏰ WAITING ${diffSeconds}s before playing "${schedule.show_name}"`);
+                    
+                    // Mark as scheduled to prevent duplicate scheduling
+                    if (!window.playedSchedules.has(scheduleKey)) {
+                        window.playedSchedules.add(scheduleKey);
+                        
+                        // Show countdown notification
+                        const countdownNotif = document.createElement('div');
+                        countdownNotif.id = 'countdown-' + schedule.id;
+                        countdownNotif.innerHTML = `
+                            <div style="display:flex;align-items:center;gap:12px;">
+                                <div style="width:40px;height:40px;background:#f59e0b;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;">⏰</div>
+                                <div>
+                                    <div style="font-weight:600;font-size:14px;">${schedule.show_name}</div>
+                                    <div style="font-size:12px;opacity:0.9;">Starting in <span id="countdown-timer-${schedule.id}">${diffSeconds}</span>s...</div>
+                                </div>
+                            </div>
+                        `;
+                        countdownNotif.style.cssText = 'position:fixed;bottom:20px;right:20px;background:#1f2937;color:white;padding:15px 20px;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,0.5);z-index:9999;font-family:system-ui;max-width:300px;';
+                        document.body.appendChild(countdownNotif);
+                        
+                        // Update countdown every second
+                        let remainingSeconds = diffSeconds;
+                        const countdownInterval = setInterval(() => {
+                            remainingSeconds--;
+                            const timerElement = document.getElementById('countdown-timer-' + schedule.id);
+                            if (timerElement) {
+                                timerElement.textContent = remainingSeconds;
+                            }
+                            
+                            if (remainingSeconds <= 0) {
+                                clearInterval(countdownInterval);
+                                if (countdownNotif) countdownNotif.remove();
+                            }
+                        }, 1000);
+                        
+                        // Schedule exact playback - PERFECTLY SYNCHRONIZED!
+                        setTimeout(() => {
+                            console.log(`[Schedule Auto-Play] 🎬 EXACT TIME! Playing "${schedule.show_name}"`);
+                            console.log(`[Schedule Auto-Play] 🔍 Schedule data:`, schedule);
+                            
+                            // Remove countdown
+                            const notif = document.getElementById('countdown-' + schedule.id);
+                            if (notif) notif.remove();
+                            
+                            // 1. Start LIGHTS FIRST (needs HTTP request time ~100-200ms)
+                            if (schedule.keyframes && schedule.keyframes.length > 0) {
+                                console.log('[Schedule Auto-Play] 💡 Starting LIGHTS:', schedule.keyframes.length, 'keyframes');
+                                console.log('[Schedule Auto-Play] 💡 Keyframes data:', schedule.keyframes);
+                                playLightKeyframesBulletproof(schedule.keyframes);
+                            } else {
+                                console.error('[Schedule Auto-Play] ❌ NO KEYFRAMES! Schedule ID:', schedule.id);
+                            }
+                            
+                            // 2. Start AUDIO IMMEDIATELY (no delay - play together with lights!)
+                            if (schedule.audio_file) {
+                                console.log('[Schedule Auto-Play] 🎵 Audio file:', schedule.audio_file);
+                                console.log('[Schedule Auto-Play] 🎵 Checking for preloaded audio...');
+                                const preloadKey = `preload_${schedule.id}`;
+                                const preloadedAudio = window[preloadKey];
+                                
+                                if (preloadedAudio) {
+                                    console.log(`[Schedule Auto-Play] 🎵 Using PRELOADED audio (readyState=${preloadedAudio.readyState})`);
+                                    console.log(`[Schedule Auto-Play] 🎵 Preloaded audio src:`, preloadedAudio.src);
+                                    playPreloadedAudioInstant(preloadedAudio);
+                                } else {
+                                    let audioUrl = schedule.audio_file;
+                                    
+                                    // NORMALIZE URL: Convert to FAST API route
+                                    const filename = audioUrl.split('/').pop();
+                                    audioUrl = `/api/audio/${filename}`;
+                                    
+                                    console.log('[Schedule Auto-Play] 🎵 No preload found, loading on-demand');
+                                    console.log('[Schedule Auto-Play] 🎵 Audio URL (FAST API):', audioUrl);
+                                    playAudioSimple(audioUrl);
+                                }
+                                
+                                // Cleanup preload reference
+                                if (window[preloadKey]) {
+                                    delete window[preloadKey];
+                                }
+                            } else {
+                                console.error('[Schedule Auto-Play] ❌ NO AUDIO FILE! Schedule ID:', schedule.id);
+                            }
+                            
+                            // 3. Mark as playing (fire and forget)
+                            markScheduleAsPlaying(schedule.id).catch(() => {});
+                            
+                            // 4. Notification
+                            showPlayingNotification(schedule.show_name);
+                            
+                            // Cleanup after 2 minutes
+                            setTimeout(() => window.playedSchedules.delete(scheduleKey), 120000);
+                            
+                        }, diffSeconds * 1000); // Wait exact milliseconds
+                    }
+                    
+                } else {
+                    // We're AT or PAST the scheduled time - PLAY NOW
+                    console.log(`[Schedule Auto-Play] 🎬 PLAYING NOW: "${schedule.show_name}" (diff: ${diffSeconds}s)`);
+                    console.log(`[Schedule Auto-Play] 🔍 Schedule data:`, schedule);
+                    
+                    window.playedSchedules.add(scheduleKey);
+                    
+                    // 1. Start LIGHTS FIRST
+                    if (schedule.keyframes && schedule.keyframes.length > 0) {
+                        console.log('[Schedule Auto-Play] 💡 Starting LIGHTS:', schedule.keyframes.length, 'keyframes');
+                        console.log('[Schedule Auto-Play] 💡 Keyframes data:', schedule.keyframes);
+                        playLightKeyframesBulletproof(schedule.keyframes);
+                    } else {
+                        console.error('[Schedule Auto-Play] ❌ NO KEYFRAMES! Schedule ID:', schedule.id);
+                    }
+                    
+                    // 2. Start AUDIO
+                    if (schedule.audio_file) {
+                        console.log('[Schedule Auto-Play] 🎵 Audio file:', schedule.audio_file);
+                        const preloadKey = `preload_${schedule.id}`;
+                        const preloadedAudio = window[preloadKey];
+                        
+                        if (preloadedAudio) {
+                            console.log('[Schedule Auto-Play] 🎵 Using PRELOADED audio');
+                            playPreloadedAudioInstant(preloadedAudio);
+                        } else {
+                            let audioUrl = schedule.audio_file;
+                            
+                            // NORMALIZE URL: Convert to FAST API route
+                            const filename = audioUrl.split('/').pop();
+                            audioUrl = `/api/audio/${filename}`;
+                            
+                            console.log('[Schedule Auto-Play] 🎵 Audio URL (FAST API):', audioUrl);
+                            playAudioSimple(audioUrl);
+                        }
+                        
+                        if (window[preloadKey]) {
+                            delete window[preloadKey];
+                        }
+                    } else {
+                        console.error('[Schedule Auto-Play] ❌ NO AUDIO FILE! Schedule ID:', schedule.id);
+                    }
+                    
+                    // 3. Mark as playing
+                    markScheduleAsPlaying(schedule.id).catch(() => {});
+                    
+                    // 4. Notification
+                    showPlayingNotification(schedule.show_name);
+                    
+                    // Cleanup
+                    setTimeout(() => window.playedSchedules.delete(scheduleKey), 120000);
+                }
+            } else {
+                // OUTSIDE timing window - log why it was skipped
+                if (diffSeconds < -60) {
+                    console.warn(`[Schedule Auto-Play] ⏭️ SKIPPED: "${schedule.show_name}" too old (${diffSeconds}s past)`);
+                } else if (diffSeconds > 30) {
+                    // Too far in future, don't log (will log when closer)
+                }
+            }
+        }
+    } catch (error) {
+        console.error('[Schedule Auto-Play] ❌ ERROR:', error);
+        console.error('[Schedule Auto-Play] This might be a network/Livewire error');
+    }
+}
+
+// ===================================================================
+// BULLETPROOF LIGHT PLAYBACK - GUARANTEED TO WORK
+// ===================================================================
+// This function MUST work even if audio, Livewire, or network fails
+// Direct ESP32 communication, no dependencies
+
+function playLightKeyframesBulletproof(keyframes) {
+    const esp32Ip = '{{ config("esp32.ip", "192.168.43.161") }}';
+    
+    console.log('[💡 LIGHTS] Playing', keyframes.length, 'keyframes on ESP32:', esp32Ip);
+    console.log('[💡 LIGHTS] This will work even if audio fails!');
+    
+    keyframes.forEach((keyframe, index) => {
+        setTimeout(() => {
+            const timeStr = (keyframe.timestamp / 1000).toFixed(1) + 's';
+            
+            if (keyframe.type === 'effect') {
+                // CHECK FOR CUSTOM RGB EFFECTS FIRST
+                if (keyframe.data.is_custom && keyframe.data.rgb_r !== undefined) {
+                    const brightness = keyframe.data.brightness || 100;
+                    const speed = keyframe.data.speed || 50;
+                    const decoder = keyframe.decoder_id || 1;  // NEW: Get decoder
+                    const channelId = keyframe.channel_id || 1;
+                    
+                    const targetR = Math.round(keyframe.data.rgb_r * (brightness / 100));
+                    const targetG = Math.round(keyframe.data.rgb_g * (brightness / 100));
+                    const targetB = Math.round(keyframe.data.rgb_b * (brightness / 100));
+                    const fadeDuration = Math.round((100 - speed) * 40);
+                    
+                    console.log(`[💡 LIGHTS] ${timeStr} - CUSTOM RGB Decoder ${decoder} Channel ${channelId}: RGB(${targetR},${targetG},${targetB})`);
+                    
+                    // Stop effect for this channel only
+                    fetch(`http://${esp32Ip}/api/effect/stop`, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({decoder: decoder, channel: channelId})
+                    }).catch(() => {});
+                    
+                    if (fadeDuration > 100) {
+                        // Use fade with decoder+channel
+                        fadeToRGBChannelWithDecoder(targetR, targetG, targetB, fadeDuration, decoder, channelId, esp32Ip);
+                    } else {
+                        fetch(`http://${esp32Ip}/api/channel/color`, {
+                            method: 'POST',
+                            mode: 'no-cors',
+                            headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({decoder: decoder, channel: channelId, r: targetR, g: targetG, b: targetB})
+                        }).catch(() => {});
+                    }
+                    
+                } else {
+                    // STANDARD BUILT-IN EFFECTS (1-9)
+                    const effectId = keyframe.data.effect_id || 1;
+                    const speed = keyframe.data.speed || 50;
+                    const brightness = keyframe.data.brightness || 100;
+                    
+                    console.log(`[💡 LIGHTS] ${timeStr} - Effect ${effectId}, speed=${speed}%, brightness=${brightness}%`);
+                    
+                    // Fire all commands (no waiting, no error handling)
+                    fetch(`http://${esp32Ip}/api/effect/speed`, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({speed: speed})
+                    }).catch(() => {});
+                    
+                    fetch(`http://${esp32Ip}/api/effect/brightness`, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({brightness: brightness})
+                    }).catch(() => {});
+                    
+                    fetch(`http://${esp32Ip}/api/effect/start`, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({
+                            effect: effectId,
+                            decoder: keyframe.decoder_id || 1,
+                            channel: keyframe.channel_id || 1
+                        })
+                    }).catch(() => {});
+                }
+                
+            } else if (keyframe.type === 'led') {
+                const r = keyframe.data.red || 0;
+                const g = keyframe.data.green || 0;
+                const b = keyframe.data.blue || 0;
+                
+                console.log(`[💡 LIGHTS] ${timeStr} - LED RGB(${r},${g},${b})`);
+                
+                fetch(`http://${esp32Ip}/api/effect/stop`, {method: 'POST', mode: 'no-cors'}).catch(() => {});
+                
+                for (let ch = 1; ch <= 4; ch++) {
+                    fetch(`http://${esp32Ip}/api/channel/color`, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({channel: ch, r: r, g: g, b: b})
+                    }).catch(() => {});
+                }
+                
+            } else if (keyframe.type === 'pump') {
+                const pumpId = keyframe.data.pump_id || 1;
+                const pumpSpeed = keyframe.data.speed || 0;
+                const decoder = keyframe.decoder_id || 1;
+                const channel = keyframe.channel_id || pumpId; // Fallback to pump_id for old data
+                
+                // Convert percent (0-100) to DMX value (0-255)
+                const dmxSpeed = Math.round((pumpSpeed / 100) * 255);
+                
+                console.log(`[💡 LIGHTS] ${timeStr} - Pump ${channel} (Decoder ${decoder}) at ${pumpSpeed}% → DMX ${dmxSpeed}/255`);
+                
+                fetch(`http://${esp32Ip}/api/pump/control`, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        pump_id: pumpId,
+                        speed: dmxSpeed,
+                        decoder: decoder,
+                        channel: channel
+                    })
+                }).catch(() => {});
+                
+            } else if (keyframe.type === 'effect_off') {
+                // NEW: Turn off specific channel
+                const decoder = keyframe.decoder_id || 1;
+                const channel = keyframe.channel_id || 1;
+                
+                console.log(`[💡 LIGHTS] ${timeStr} - Turn OFF Channel ${channel} (Decoder ${decoder})`);
+                
+                fetch(`http://${esp32Ip}/api/channel/off`, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({decoder: decoder, channel: channel})
+                }).catch(() => {});
+            }
+        }, keyframe.timestamp);
+    });
+    
+    console.log('[💡 LIGHTS] ✅ All', keyframes.length, 'commands scheduled successfully!');
+}
+
+// RGB fade for specific channel
+function fadeToRGBChannel(targetR, targetG, targetB, duration, channelId, esp32Ip) {
+    const steps = Math.max(10, Math.floor(duration / 50));
+    const stepDuration = duration / steps;
+    
+    for (let i = 0; i <= steps; i++) {
+        setTimeout(() => {
+            const progress = i / steps;
+            const r = Math.round(targetR * progress);
+            const g = Math.round(targetG * progress);
+            const b = Math.round(targetB * progress);
+            
+            fetch(`http://${esp32Ip}/api/channel/color`, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({channel: channelId, r: r, g: g, b: b})
+            }).catch(() => {});
+        }, i * stepDuration);
+    }
+}
+
+// RGB fade with decoder support (for custom effects)
+function fadeToRGBChannelWithDecoder(targetR, targetG, targetB, duration, decoder, channelId, esp32Ip) {
+    const steps = Math.max(10, Math.floor(duration / 50));
+    const stepDuration = duration / steps;
+    
+    for (let i = 0; i <= steps; i++) {
+        setTimeout(() => {
+            const progress = i / steps;
+            const r = Math.round(targetR * progress);
+            const g = Math.round(targetG * progress);
+            const b = Math.round(targetB * progress);
+            
+            fetch(`http://${esp32Ip}/api/channel/color`, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({decoder: decoder, channel: channelId, r: r, g: g, b: b})
+            }).catch(() => {});
+        }, i * stepDuration);
+    }
+}
+
+// ===================================================================
+// PLAY PRELOADED AUDIO INSTANTLY - NO LOADING TIME!
+// ===================================================================
+
+function playPreloadedAudioInstant(preloadedAudio) {
+    console.log('[🎵 AUDIO] Playing PRELOADED audio (instant!)');
+    console.log('[🎵 AUDIO] ReadyState:', preloadedAudio.readyState, '(4=FULLY LOADED)');
+    
+    // CRITICAL: Check if already tried to wait
+    if (preloadedAudio._waitingForLoad) {
+        console.error('[🎵 AUDIO] ❌ Already waiting for load - SKIP to prevent infinite loop');
+        return;
+    }
+    
+    // CRITICAL: If audio not ready yet, wait for it!
+    if (preloadedAudio.readyState < 3) {
+        console.warn('[🎵 AUDIO] ⚠️ Audio NOT READY yet (readyState=' + preloadedAudio.readyState + ')');
+        console.warn('[🎵 AUDIO] ⏳ Waiting for audio to load...');
+        
+        // Mark as waiting
+        preloadedAudio._waitingForLoad = true;
+        
+        showAudioStatusNotification('⏳ Waiting for audio to load...', 'warning');
+        
+        // Wait for canplay event
+        const playWhenReady = () => {
+            console.log('[🎵 AUDIO] ✅ Audio now ready! ReadyState:', preloadedAudio.readyState);
+            preloadedAudio._waitingForLoad = false; // Reset flag
+            playPreloadedAudioInstant(preloadedAudio); // Recursive call when ready
+        };
+        
+        preloadedAudio.addEventListener('canplay', playWhenReady, {once: true});
+        
+        // Timeout: Force play after 5 seconds (reduced from 10s)
+        setTimeout(() => {
+            if (preloadedAudio.readyState < 3) {
+                console.error('[🎵 AUDIO] ⏰ Timeout after 5s! Audio still not ready (readyState=' + preloadedAudio.readyState + ')');
+                console.error('[🎵 AUDIO] ❌ GIVING UP - Audio file might not exist or network error');
+                preloadedAudio.removeEventListener('canplay', playWhenReady);
+                showAudioStatusNotification('❌ Audio load failed! File might not exist', 'error');
+                // Don't retry - give up
+            }
+        }, 5000);
+        
+        return; // Exit, will play when ready
+    }
+    
+    // Audio ready - continue with playback
+    preloadedAudio._waitingForLoad = false; // Ensure flag is reset
+    
+    // Clean up any other audio (skip if preloaded has no ID yet)
+    if (preloadedAudio.id) {
+        document.querySelectorAll('audio').forEach(a => {
+            if (a.id !== preloadedAudio.id) {
+                a.pause();
+                a.src = '';
+                a.remove();
+            }
+        });
+    } else {
+        // Clean up all audio except this one
+        document.querySelectorAll('audio').forEach(a => {
+            if (a !== preloadedAudio) {
+                a.pause();
+                a.src = '';
+                a.remove();
+            }
+        });
+    }
+    
+    // Set as main player
+    preloadedAudio.id = 'schedule-audio-player';
+    preloadedAudio.currentTime = 0;
+    preloadedAudio.volume = 1.0;
+    
+    // AUTO TURN OFF when audio ends
+    preloadedAudio.addEventListener('ended', () => {
+        console.log('[🎵 AUDIO] Audio finished - turning off all lights');
+        turnOffAllLights();
+    }, {once: true});
+    
+    // Play immediately (should be instant since already loaded)
+    const playPromise = preloadedAudio.play();
+    
+    if (playPromise !== undefined) {
+        playPromise
+            .then(() => {
+                console.log('[🎵 AUDIO] ✅ Playing successfully (instant!)');
+                console.log('[🎵 AUDIO] ✅ Current time:', preloadedAudio.currentTime);
+                console.log('[🎵 AUDIO] ✅ Duration:', preloadedAudio.duration);
+                console.log('[🎵 AUDIO] ✅ Paused:', preloadedAudio.paused);
+                
+                // Show success notification
+                showAudioStatusNotification('✅ Audio playing!', 'success');
+            })
+            .catch((error) => {
+                console.error('[🎵 AUDIO] ❌ PLAYBACK FAILED!');
+                console.error('[🎵 AUDIO] Error name:', error.name);
+                console.error('[🎵 AUDIO] Error message:', error.message);
+                console.error('[🎵 AUDIO] Full error:', error);
+                
+                if (error.name === 'NotAllowedError') {
+                    console.error('[🎵 AUDIO] ⚠️ BROWSER BLOCKED AUTOPLAY!');
+                    console.error('[🎵 AUDIO] 💡 User needs to click "Enable Audio Autoplay" button');
+                    
+                    // Show BIG RED notification
+                    showAudioStatusNotification('❌ Audio BLOCKED! Click "Aktifkan Audio" button above!', 'error');
+                    
+                    // Make the banner visible if it was hidden
+                    const banner = document.getElementById('enable-audio-banner');
+                    if (banner) {
+                        banner.style.display = 'block';
+                    }
+                } else {
+                    console.error('[🎵 AUDIO] ⚠️ Unknown error:', error.name);
+                    showAudioStatusNotification('⚠️ Audio error: ' + error.name, 'warning');
+                }
+            });
+    } else {
+        console.error('[🎵 AUDIO] ❌ play() returned undefined - browser does not support promises');
+        showAudioStatusNotification('⚠️ Browser compatibility issue', 'warning');
+    }
+}
+
+// NEW: Show audio status notification
+function showAudioStatusNotification(message, type) {
+    // Remove existing audio status notification
+    const existing = document.getElementById('audio-status-notification');
+    if (existing) existing.remove();
+    
+    const notif = document.createElement('div');
+    notif.id = 'audio-status-notification';
+    
+    let bgColor = '#1f2937'; // default gray
+    if (type === 'success') bgColor = '#15803d'; // green
+    if (type === 'error') bgColor = '#b91c1c'; // red
+    if (type === 'warning') bgColor = '#ea580c'; // orange
+    
+    notif.innerHTML = `
+        <div style="display:flex;align-items:center;gap:12px;">
+            <div style="font-weight:600;font-size:14px;">${message}</div>
+        </div>
+    `;
+    notif.style.cssText = `position:fixed;top:80px;right:20px;background:${bgColor};color:white;padding:15px 20px;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,0.5);z-index:9999;font-family:system-ui;max-width:400px;animation:slideInRight 0.3s ease-out;`;
+    
+    document.body.appendChild(notif);
+    
+    // Auto-remove after 5 seconds (or 10 for errors)
+    const timeout = type === 'error' ? 10000 : 5000;
+    setTimeout(() => {
+        if (notif) notif.remove();
+    }, timeout);
+}
+
+// ===================================================================
+// SMART AUDIO PLAYBACK - WAIT UNTIL READY, THEN PLAY
+// ===================================================================
+
+function playAudioSimple(audioUrl) {
+    console.log('[🎵 AUDIO] Starting playback:', audioUrl);
+    
+    // Remove ALL existing audio elements (cleanup)
+    document.querySelectorAll('audio').forEach(a => {
+        a.pause();
+        a.src = '';
+        a.remove();
+    });
+    console.log('[🎵 AUDIO] Cleaned up old audio players');
+    
+    // Create new audio element
+    const audio = document.createElement('audio');
+    audio.id = 'schedule-audio-player';
+    audio.src = audioUrl;
+    audio.volume = 1.0;
+    audio.preload = 'auto';
+    audio.style.display = 'none';
+    document.body.appendChild(audio);
+    console.log('[🎵 AUDIO] Audio element created');
+    
+    let playAttempted = false;
+    let loadTimeout;
+    
+    const attemptPlay = () => {
+        if (playAttempted) return;
+        playAttempted = true;
+        
+        console.log('[🎵 AUDIO] Attempting play... readyState:', audio.readyState);
+        const playPromise = audio.play();
+        
+        if (playPromise !== undefined) {
+            playPromise
+                .then(() => {
+                    console.log('[🎵 AUDIO] ✅ Playing successfully!');
+                    console.log('[🎵 AUDIO] ✅ Current time:', audio.currentTime);
+                    console.log('[🎵 AUDIO] ✅ Duration:', audio.duration);
+                    console.log('[🎵 AUDIO] ✅ Paused:', audio.paused);
+                    clearTimeout(loadTimeout);
+                    
+                    showAudioStatusNotification('✅ Audio playing!', 'success');
+                    
+                    // AUTO TURN OFF when audio ends
+                    audio.addEventListener('ended', () => {
+                        console.log('[🎵 AUDIO] Audio finished - turning off all lights');
+                        turnOffAllLights();
+                    }, {once: true});
+                })
+                .catch((error) => {
+                    console.error('[🎵 AUDIO] ❌ PLAYBACK FAILED!');
+                    console.error('[🎵 AUDIO] Error name:', error.name);
+                    console.error('[🎵 AUDIO] Error message:', error.message);
+                    
+                    if (error.name === 'NotAllowedError') {
+                        console.error('[🎵 AUDIO] ⚠️ BROWSER BLOCKED AUTOPLAY!');
+                        console.error('[🎵 AUDIO] 💡 User needs to click "Enable Audio Autoplay" button');
+                        
+                        showAudioStatusNotification('❌ Audio BLOCKED! Click "Aktifkan Audio" button above!', 'error');
+                        
+                        // Make the banner visible if it was hidden
+                        const banner = document.getElementById('enable-audio-banner');
+                        if (banner) {
+                            banner.style.display = 'block';
+                        }
+                    } else if (error.name === 'NotSupportedError') {
+                        console.error('[🎵 AUDIO] ❌ Audio format not supported');
+                        showAudioStatusNotification('❌ Audio format not supported', 'error');
+                    } else {
+                        console.error('[🎵 AUDIO] ❌ Unknown error:', error);
+                        showAudioStatusNotification('❌ Audio error: ' + error.name, 'error');
+                    }
+                });
+        } else {
+            console.error('[🎵 AUDIO] ❌ play() returned undefined - browser does not support promises');
+            showAudioStatusNotification('⚠️ Browser compatibility issue', 'warning');
+        }
+    };
+    
+    // STRATEGY 1: Wait for enough data to play smoothly
+    audio.addEventListener('canplaythrough', () => {
+        console.log('[🎵 AUDIO] ✅ Audio fully loaded and ready!');
+        attemptPlay();
+    }, {once: true});
+    
+    // STRATEGY 2: If file takes too long, play when some data is available
+    audio.addEventListener('canplay', () => {
+        if (!playAttempted) {
+            console.log('[🎵 AUDIO] Enough data loaded, playing now...');
+            attemptPlay();
+        }
+    }, {once: true});
+    
+    // STRATEGY 3: Absolute timeout - force play after 10 seconds max (for large files)
+    loadTimeout = setTimeout(() => {
+        if (!playAttempted) {
+            console.warn('[🎵 AUDIO] ⏰ Timeout after 10s, forcing play...');
+            attemptPlay();
+        }
+    }, 10000);
+    
+    // Handle loading errors
+    audio.addEventListener('error', (e) => {
+        console.error('[🎵 AUDIO] ❌ Loading error:', audio.error);
+        clearTimeout(loadTimeout);
+    });
+    
+    // Start loading
+    audio.load();
+    console.log('[🎵 AUDIO] Loading started... (waiting for ready)');
+}
+
+// Turn off all lights when show ends
+function turnOffAllLights() {
+    const esp32Ip = '{{ config("esp32.ip", "192.168.43.161") }}';
+    
+    console.log('[💡 LIGHTS] Turning off all lights...');
+    
+    // Stop all effects
+    fetch(`http://${esp32Ip}/api/effect/stop`, {
+        method: 'POST',
+        mode: 'no-cors'
+    }).catch(() => {});
+    
+    // Set all channels to black (off)
+    for (let channel = 1; channel <= 4; channel++) {
+        fetch(`http://${esp32Ip}/api/channel/color`, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({channel: channel, r: 0, g: 0, b: 0})
+        }).catch(() => {});
+    }
+    
+    console.log('[💡 LIGHTS] ✅ All lights turned off');
+}
+
+// Mark schedule as playing (fire and forget)
+async function markScheduleAsPlaying(scheduleId) {
+    try {
+        await fetch(`/api/schedule/${scheduleId}/playing`, {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'Content-Type': 'application/json'
+            }
+        });
+        console.log('[API] Schedule', scheduleId, 'marked as playing');
+    } catch (error) {
+        console.warn('[API] Failed to mark schedule as playing (non-critical):', error.message);
+    }
+}
+
+// Show notification
+function showPlayingNotification(showName) {
+    console.log('[Notification] Playing:', showName);
+    
+    if (typeof Livewire !== 'undefined') {
+        Livewire.dispatch('success', {message: `🎵 ${showName}`});
+    }
+    
+    // Also show visual notification
+    const notif = document.createElement('div');
+    notif.innerHTML = `
+        <div style="display:flex;align-items:center;gap:12px;">
+            <div style="width:40px;height:40px;background:#10b981;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;">▶️</div>
+            <div>
+                <div style="font-weight:600;font-size:14px;">Now Playing</div>
+                <div style="font-size:12px;opacity:0.9;">${showName}</div>
+            </div>
+        </div>
+    `;
+    notif.style.cssText = 'position:fixed;top:20px;right:20px;background:#1f2937;color:white;padding:15px 20px;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,0.5);z-index:9999;font-family:system-ui;max-width:300px;';
+    document.body.appendChild(notif);
+    
+    setTimeout(() => {
+        notif.style.opacity = '0';
+        notif.style.transition = 'opacity 0.5s';
+        setTimeout(() => notif.remove(), 500);
+    }, 5000);
+}
+
+// ===================================================================
+// OLD FUNCTIONS - KEPT FOR COMPATIBILITY
+// ===================================================================
+
+function playScheduledShowFromBrowser(schedule) {
+    console.log('[DEPRECATED] playScheduledShowFromBrowser called');
+    // This should not be called anymore, but kept for safety
+}
+
+// OLD FUNCTIONS - REMOVED (deprecated)
+function playPreloadedAudio(preloadedElement) {
+    console.log('[DEPRECATED] playPreloadedAudio - no longer used');
+}
+
+function playAudioDirect(audioUrl) {
+    console.log('[DEPRECATED] playAudioDirect - using playAudioSimple instead');
+    playAudioSimple(audioUrl);
+}
+function playLightKeyframes(keyframes) {
+    console.log('[DEPRECATED] playLightKeyframes - using playLightKeyframesBulletproof instead');
+    playLightKeyframesBulletproof(keyframes);
+}
+
+// OLD fade functions kept for compatibility
+function fadeToRGBSchedule(targetR, targetG, targetB, duration, esp32Ip) {
+    console.log('[DEPRECATED] fadeToRGBSchedule');
+}
+
+function fadeToRGBScheduleChannel(targetR, targetG, targetB, duration, channelId, esp32Ip) {
+    console.log('[DEPRECATED] fadeToRGBScheduleChannel - using fadeToRGBChannel instead');
+    fadeToRGBChannel(targetR, targetG, targetB, duration, channelId, esp32Ip);
+}
+
+// ===================================================================
+// AUDIO AUTOPLAY ENABLER - One-time permission
+// ===================================================================
+
+// Check if audio permission already granted
+function checkAudioPermission() {
+    const audioEnabled = localStorage.getItem('audioAutoplayEnabled');
+    
+    if (audioEnabled === 'true') {
+        console.log('[Audio] ✅ Audio autoplay already enabled');
+        return true;
+    }
+    
+    // Show banner if not enabled yet
+    console.log('[Audio] ⚠️ Audio autoplay not enabled yet, showing banner');
+    const banner = document.getElementById('enable-audio-banner');
+    if (banner) {
+        banner.style.display = 'block';
+    }
+    return false;
+}
+
+// Enable audio autoplay - play silent audio to unlock
+function enableAudioAutoplay() {
+    console.log('[Audio] 🎵 Enabling audio autoplay...');
+    
+    try {
+        // Use simpler base64 audio that's more compatible
+        const silentAudio = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA');
+        silentAudio.volume = 0.01;
+        
+        const playPromise = silentAudio.play();
+        
+        if (playPromise !== undefined) {
+            playPromise.then(() => {
+                console.log('[Audio] ✅ Audio context unlocked successfully!');
+                
+                // Save to localStorage - permission persists
+                localStorage.setItem('audioAutoplayEnabled', 'true');
+                
+                // Hide banner with animation
+                const banner = document.getElementById('enable-audio-banner');
+                const btn = document.getElementById('enable-audio-btn');
+                
+                if (btn) {
+                    btn.innerHTML = `
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        <span>Berhasil!</span>
+                    `;
+                    btn.style.background = '#10b981';
+                    btn.style.color = 'white';
+                }
+                
+                setTimeout(() => {
+                    if (banner) {
+                        banner.style.transition = 'opacity 0.5s ease-out, transform 0.5s ease-out';
+                        banner.style.opacity = '0';
+                        banner.style.transform = 'scale(0.95)';
+                        
+                        setTimeout(() => {
+                            banner.style.display = 'none';
+                        }, 500);
+                    }
+                    
+                    // Show success notification
+                    if (typeof Livewire !== 'undefined') {
+                        Livewire.dispatch('success', {
+                            message: '✅ Audio auto-play ENABLED! Sekarang schedule akan auto-play dengan audio.'
+                        });
+                    }
+                }, 1000);
+                
+            }).catch(error => {
+                console.error('[Audio] ❌ Failed to enable audio:', error);
+                
+                // More helpful error message
+                const banner = document.getElementById('enable-audio-banner');
+                if (banner) {
+                    banner.innerHTML = `
+                        <div style="display:flex;align-items:center;gap:12px;width:100%;">
+                            <div style="width:40px;height:40px;background:#ef4444;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;">❌</div>
+                            <div style="flex:1;">
+                                <div style="font-weight:600;font-size:16px;color:white;margin-bottom:4px;">Browser Blocking Audio</div>
+                                <div style="font-size:14px;color:#fef3c7;">Gunakan START_SHOW_MANAGER.bat untuk enable audio autoplay, atau biarkan lampu saja yang auto-play.</div>
+                            </div>
+                            <button onclick="document.getElementById('enable-audio-banner').style.display='none'" style="background:white;color:#ef4444;padding:8px 16px;border-radius:8px;font-weight:600;cursor:pointer;border:none;">OK</button>
+                        </div>
+                    `;
+                    banner.style.background = 'linear-gradient(to right, #ef4444, #dc2626)';
+                }
+                
+                // Save that user tried (don't show banner again)
+                localStorage.setItem('audioAutoplayAttempted', 'true');
+            });
+        } else {
+            throw new Error('Browser does not support audio play()');
+        }
+    } catch (error) {
+        console.error('[Audio] ❌ Exception:', error);
+        alert('Browser tidak support audio autoplay. Gunakan START_SHOW_MANAGER.bat atau biarkan lampu saja yang auto-play.');
+    }
+}
+
+// Initialize
+document.addEventListener('DOMContentLoaded', function() {
+    // Check audio permission on page load
+    checkAudioPermission();
+    
+    startScheduleAutoCheck();
+});
+
+// Schedule Modal Functions
+function openScheduleModal(showId, showName) {
+    console.log('[Schedule Modal] Opening for show:', showId, showName);
+    document.getElementById('schedule-show-id-input').value = showId;
+    document.getElementById('schedule-show-name-input').value = showName;
+    
+    // Set default date & time
+    const now = new Date();
+    const dateStr = now.toISOString().split('T')[0];
+    const timeStr = now.toTimeString().split(' ')[0].substring(0, 5);
+    
+    document.getElementById('schedule-date-input').value = dateStr;
+    document.getElementById('schedule-time-input').value = timeStr;
+    
+    // Show modal
+    document.getElementById('schedule-modal-wrapper').style.display = 'flex';
+}
+
+function closeScheduleModal() {
+    console.log('[Schedule Modal] Closing');
+    document.getElementById('schedule-modal-wrapper').style.display = 'none';
+}
+
+function submitScheduleModal() {
+    const showId = document.getElementById('schedule-show-id-input').value;
+    const date = document.getElementById('schedule-date-input').value;
+    const time = document.getElementById('schedule-time-input').value;
+    
+    console.log('[Schedule Modal] Submitting:', { showId, date, time });
+    
+    if (!showId || !date || !time) {
+        alert('Please fill all fields');
+        return;
+    }
+    
+    // Call Livewire method
+    if (typeof Livewire !== 'undefined' && typeof @this !== 'undefined') {
+        @this.call('scheduleShow', showId, date, time)
+            .then(() => {
+                console.log('[Schedule Modal] ✅ Schedule created');
+                closeScheduleModal();
+                
+                // Update counter
+                const counter = document.querySelector(`[data-schedule-counter="${showId}"]`);
+                if (counter) {
+                    counter.textContent = parseInt(counter.textContent) + 1;
+                }
+            })
+            .catch(error => {
+                console.error('[Schedule Modal] ❌ Error:', error);
+                alert('Failed to create schedule: ' + error.message);
+            });
+    } else {
+        console.error('[Schedule Modal] Livewire not available');
+        alert('System error: Livewire not loaded');
+    }
+}
+
+// Cleanup
+document.addEventListener('beforeunload', function() {
+    if (window.scheduleCheckInterval) {
+        clearInterval(window.scheduleCheckInterval);
+    }
+});
+
+// Restart on navigation
+document.addEventListener('livewire:navigated', function() {
+    if (window.scheduleCheckInterval) {
+        clearInterval(window.scheduleCheckInterval);
+    }
+    startScheduleAutoCheck();
+});
+
+// Helper function to show big autoplay enable button
+function showAutoplayButton(audioElement) {
+    // Remove any existing button
+    const existingBtn = document.getElementById('autoplay-enable-btn');
+    if (existingBtn) existingBtn.remove();
+    
+    // Create BIG VISIBLE button
+    const enableBtn = document.createElement('button');
+    enableBtn.id = 'autoplay-enable-btn';
+    enableBtn.innerHTML = '<div style="font-size:32px;margin-bottom:10px">🔊</div><div style="font-size:24px;font-weight:bold;margin-bottom:5px">KLIK UNTUK MAINKAN AUDIO</div><div style="font-size:16px;opacity:0.9">Browser memblokir autoplay</div>';
+    enableBtn.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:999999;padding:40px 60px;background:linear-gradient(135deg,#ef4444,#dc2626);color:white;border:none;border-radius:24px;cursor:pointer;box-shadow:0 25px 70px rgba(0,0,0,0.6);font-family:system-ui;animation:autoplayPulse 1.5s ease-in-out infinite;';
+    
+    // Add pulse animation if not exists
+    if (!document.getElementById('autoplay-animation-style')) {
+        const style = document.createElement('style');
+        style.id = 'autoplay-animation-style';
+        style.textContent = '@keyframes autoplayPulse { 0%, 100% { transform: translate(-50%,-50%) scale(1); box-shadow: 0 25px 70px rgba(0,0,0,0.6); } 50% { transform: translate(-50%,-50%) scale(1.05); box-shadow: 0 30px 90px rgba(239,68,68,0.8); } }';
+        document.head.appendChild(style);
+    }
+    
+    document.body.appendChild(enableBtn);
+    
+    enableBtn.onclick = () => {
+        console.log('[Autoplay] 🟢 User clicked enable button');
+        audioElement.play()
+            .then(() => {
+                console.log('[Autoplay] ✅ Audio playing after user interaction');
+                enableBtn.remove();
+            })
+            .catch(err => {
+                console.error('[Autoplay] ❌ Still failed:', err);
+                alert('Gagal memutar audio: ' + err.message);
+            });
+    };
+}
+</script>
+

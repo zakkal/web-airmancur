@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32 Connection Test</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #1f2937;
+            margin-top: 0;
+        }
+        button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-right: 8px;
+            margin-bottom: 8px;
+        }
+        button:hover {
+            background: #2563eb;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        .success {
+            background: #10b981;
+        }
+        .success:hover {
+            background: #059669;
+        }
+        .danger {
+            background: #ef4444;
+        }
+        .danger:hover {
+            background: #dc2626;
+        }
+        #log {
+            background: #1f2937;
+            color: #10b981;
+            padding: 16px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            max-height: 400px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+        .error-log {
+            color: #ef4444;
+        }
+        .info-log {
+            color: #3b82f6;
+        }
+        .warning-log {
+            color: #f59e0b;
+        }
+        input {
+            padding: 10px;
+            border: 2px solid #e5e7eb;
+            border-radius: 6px;
+            font-size: 14px;
+            width: 200px;
+            margin-right: 8px;
+        }
+        .status {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #6b7280;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+        .status.online {
+            background: #10b981;
+        }
+        .status.offline {
+            background: #ef4444;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>🔌 ESP32 Connection Test</h1>
+        <p><span class="status" id="status"></span> <strong>ESP32 Status:</strong> <span id="status-text">Unknown</span></p>
+        <p><strong>IP Address:</strong> <input type="text" id="esp32-ip" value="192.168.43.161"></p>
+    </div>
+
+    <div class="card">
+        <h2>🎮 Quick Tests</h2>
+        <button onclick="testConnection()">1. Test Connection</button>
+        <button onclick="testEffect(1)" class="success">2. Test Rainbow Effect</button>
+        <button onclick="testRGB(255, 0, 0)">3. Test Red Color</button>
+        <button onclick="testRGB(0, 255, 0)">4. Test Green Color</button>
+        <button onclick="testRGB(0, 0, 255)">5. Test Blue Color</button>
+        <button onclick="stopAll()" class="danger">STOP All</button>
+    </div>
+
+    <div class="card">
+        <h2>🔍 Console Log</h2>
+        <button onclick="clearLog()">Clear Log</button>
+        <div id="log"></div>
+    </div>
+
+    <script>
+        const logElement = document.getElementById('log');
+        const statusElement = document.getElementById('status');
+        const statusTextElement = document.getElementById('status-text');
+        
+        function log(message, type = 'success') {
+            const timestamp = new Date().toLocaleTimeString();
+            const className = type === 'error' ? 'error-log' : type === 'warning' ? 'warning-log' : type === 'info' ? 'info-log' : '';
+            logElement.innerHTML += `<span class="${className}">[${timestamp}] ${message}</span>\n`;
+            logElement.scrollTop = logElement.scrollHeight;
+        }
+
+        function clearLog() {
+            logElement.innerHTML = '';
+            log('Log cleared', 'info');
+        }
+
+        function getIP() {
+            return document.getElementById('esp32-ip').value;
+        }
+
+        function updateStatus(online) {
+            if (online) {
+                statusElement.className = 'status online';
+                statusTextElement.textContent = 'Online ✅';
+                statusTextElement.style.color = '#10b981';
+            } else {
+                statusElement.className = 'status offline';
+                statusTextElement.textContent = 'Offline ❌';
+                statusTextElement.style.color = '#ef4444';
+            }
+        }
+
+        async function testConnection() {
+            const ip = getIP();
+            log(`Testing connection to ESP32 at ${ip}...`, 'info');
+            
+            try {
+                // Test with a simple GET request (health check)
+                const response = await fetch(`http://${ip}/`, {
+                    method: 'GET',
+                    mode: 'no-cors'
+                });
+                
+                log(`✅ ESP32 is REACHABLE at ${ip}`, 'success');
+                log('Note: no-cors mode used, so we can\'t read response body', 'warning');
+                updateStatus(true);
+                
+            } catch (error) {
+                log(`❌ ESP32 is UNREACHABLE at ${ip}`, 'error');
+                log(`Error: ${error.message}`, 'error');
+                log('Check: 1) ESP32 powered on? 2) Connected to WiFi "zakkal"? 3) IP address correct?', 'warning');
+                updateStatus(false);
+            }
+        }
+
+        async function testEffect(effectId) {
+            const ip = getIP();
+            log(`Sending effect ${effectId} to ESP32...`, 'info');
+            
+            try {
+                // Stop current effect first
+                await fetch(`http://${ip}/api/effect/stop`, {
+                    method: 'POST',
+                    mode: 'no-cors'
+                });
+                
+                log('✓ Stopped previous effect', 'success');
+                
+                // Small delay
+                await new Promise(resolve => setTimeout(resolve, 200));
+                
+                // Start new effect
+                await fetch(`http://${ip}/api/effect/start`, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({effect: effectId})
+                });
+                
+                log(`✅ Effect ${effectId} command sent successfully!`, 'success');
+                log('Check your lights - they should be showing the effect now', 'info');
+                updateStatus(true);
+                
+            } catch (error) {
+                log(`❌ Failed to send effect command`, 'error');
+                log(`Error: ${error.message}`, 'error');
+                updateStatus(false);
+            }
+        }
+
+        async function testRGB(r, g, b) {
+            const ip = getIP();
+            log(`Setting RGB color (${r}, ${g}, ${b})...`, 'info');
+            
+            try {
+                // Stop effects first
+                await fetch(`http://${ip}/api/effect/stop`, {
+                    method: 'POST',
+                    mode: 'no-cors'
+                });
+                
+                // Set all channels to this color
+                for (let channel = 1; channel <= 4; channel++) {
+                    await fetch(`http://${ip}/api/channel/color`, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({
+                            channel: channel,
+                            r: r,
+                            g: g,
+                            b: b
+                        })
+                    });
+                }
+                
+                log(`✅ RGB(${r}, ${g}, ${b}) command sent to all channels!`, 'success');
+                log('Check your lights - they should be this color now', 'info');
+                updateStatus(true);
+                
+            } catch (error) {
+                log(`❌ Failed to set RGB color`, 'error');
+                log(`Error: ${error.message}`, 'error');
+                updateStatus(false);
+            }
+        }
+
+        async function stopAll() {
+            const ip = getIP();
+            log('Stopping all effects and turning off lights...', 'info');
+            
+            try {
+                await fetch(`http://${ip}/api/effect/stop`, {
+                    method: 'POST',
+                    mode: 'no-cors'
+                });
+                
+                // Turn all channels off (black)
+                for (let channel = 1; channel <= 4; channel++) {
+                    await fetch(`http://${ip}/api/channel/color`, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({
+                            channel: channel,
+                            r: 0,
+                            g: 0,
+                            b: 0
+                        })
+                    });
+                }
+                
+                log('✅ All effects stopped and lights turned off', 'success');
+                updateStatus(true);
+                
+            } catch (error) {
+                log(`❌ Failed to stop effects`, 'error');
+                log(`Error: ${error.message}`, 'error');
+                updateStatus(false);
+            }
+        }
+
+        // Auto-test connection on load
+        window.addEventListener('load', () => {
+            log('ESP32 Connection Test Tool loaded', 'info');
+            log('Click "1. Test Connection" to check if ESP32 is reachable', 'info');
+            setTimeout(testConnection, 1000);
+        });
+    </script>
+</body>
+</html>

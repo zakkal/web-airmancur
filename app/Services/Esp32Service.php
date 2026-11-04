@@ -88,15 +88,23 @@ class Esp32Service
     }
 
     /**
-     * Control pump (1, 2, or 3)
+     * Control pump with decoder and channel (NEW DMX system)
      */
-    public function controlPump(int $pumpId, int $speed): bool
+    public function controlPump(int $pumpId, int $speed, ?int $decoder = null, ?int $channel = null): bool
     {
         try {
-            $response = Http::timeout($this->timeout)->post("http://{$this->esp32Ip}/api/pump/control", [
+            $payload = [
                 'pump_id' => $pumpId,
                 'speed' => $speed,
-            ]);
+            ];
+            
+            // Add decoder and channel if provided (NEW system)
+            if ($decoder !== null && $channel !== null) {
+                $payload['decoder'] = $decoder;
+                $payload['channel'] = $channel;
+            }
+            
+            $response = Http::timeout($this->timeout)->post("http://{$this->esp32Ip}/api/pump/control", $payload);
 
             return $response->successful();
         } catch (\Exception $e) {
@@ -218,18 +226,33 @@ class Esp32Service
     }
 
     /**
-     * Start effect animation
+     * Start effect animation with decoder and channel (NEW DMX system)
      *
-     * @param  int  $effectId  Effect ID (1-9)
+     * @param  int  $effectId  Effect ID (1-9 or custom_X)
      *                         1 = Rainbow, 2 = Strobe, 3 = Fade, 4 = Chase, 5 = Blink
      *                         6 = Wave, 7 = Fire, 8 = Ocean, 9 = Police
      */
-    public function startEffect(int $effectId): bool
+    public function startEffect(int|string $effectId, ?int $decoder = null, ?int $channel = null, ?array $customRgb = null): bool
     {
         try {
-            $response = Http::timeout($this->timeout)->post("http://{$this->esp32Ip}/api/effect/start", [
+            $payload = [
                 'effect' => $effectId,
-            ]);
+            ];
+            
+            // Add decoder and channel if provided (NEW system)
+            if ($decoder !== null && $channel !== null) {
+                $payload['decoder'] = $decoder;
+                $payload['channel'] = $channel;
+            }
+            
+            // Add custom RGB if provided (for custom effects)
+            if ($customRgb !== null) {
+                $payload['rgb_r'] = $customRgb['r'] ?? 0;
+                $payload['rgb_g'] = $customRgb['g'] ?? 0;
+                $payload['rgb_b'] = $customRgb['b'] ?? 0;
+            }
+            
+            $response = Http::timeout($this->timeout)->post("http://{$this->esp32Ip}/api/effect/start", $payload);
 
             return $response->successful();
         } catch (\Exception $e) {

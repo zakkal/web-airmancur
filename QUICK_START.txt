@@ -1,30 +1,59 @@
-═══════════════════════════════════════════════════════
-  AIR MANCUR SMART CONTROLLER - QUICK START
-═══════════════════════════════════════════════════════
+=====================================
+PT. ISTANA MULIA TEKNOLOGI
+Air Mancur Controller - Quick Start
+=====================================
 
-INSTALL (PERTAMA KALI):
-1. Double-click: INSTALL.bat
-2. Tunggu 5-10 menit
-3. Selesai!
+🚀 CARA CEPAT MULAI:
 
-JALANKAN SERVER:
-1. Double-click: START_SERVER.bat
-2. Buka browser: http://localhost:8000
+1. Double-click: START_SHOW_MANAGER.bat
+2. DONE! System siap dengan audio autoplay
 
-LOGIN:
-Email: admin@example.com
-Password: password
+📅 CARA BIKIN SCHEDULE:
 
-STOP SERVER:
-- Tutup window server, ATAU
-- Double-click: STOP_SERVER.bat
+1. Buka "Editor" di sidebar
+2. Buat show (drag effect ke timeline)
+3. Save show
+4. Klik "Shows" di sidebar
+5. Klik tombol "Schedule" di show card
+6. Pilih tanggal & waktu
+7. Klik "Jadwalkan"
+8. DONE! Lampu & lagu akan main otomatis
 
-UPDATE SOFTWARE:
-1. Double-click: UPDATE.bat
-2. Restart server
+✨ CARA BIKIN CUSTOM RGB EFFECT:
 
-SUPPORT:
-Email: [your-email@example.com]
-Phone: [08123456789]
+1. Buka "Channel Config" di sidebar
+2. Atur RGB slider (Red, Green, Blue)
+3. Atur Brightness
+4. Klik "✨ SAVE AS EFFECT"
+5. Beri nama effect
+6. DONE! Effect tersimpan
 
-═══════════════════════════════════════════════════════
+🎨 CARA PAKAI CUSTOM EFFECT DI SHOW:
+
+1. Buka "Editor" 
+2. Lihat section "Custom Effects"
+3. Drag effect ke timeline
+4. Atur Speed & Brightness
+5. Save show
+6. DONE! Effect siap dipakai
+
+⚙️ UNTUK CLIENT/PRODUCTION:
+
+1. Copy project ke C:\AirMancur\
+2. Run "INSTALL_AUTO_START.bat" as Admin
+3. Restart komputer
+4. DONE! Otomatis jalan setiap boot
+
+💡 CATATAN PENTING:
+
+- Lampu PASTI nyala otomatis ✅
+- Lagu akan play JIKA pakai START_SHOW_MANAGER.bat ✅
+- Jangan buka Chrome manual (audio tidak akan autoplay)
+- Speed: 100%=instant, 1%=slow fade
+- Brightness: 100%=terang, 0%=mati
+
+📞 SUPPORT:
+PT. Istana Mulia Teknologi
+Version: 1.0.0 Production
+
+=====================================

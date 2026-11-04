@@ -75,6 +75,34 @@ Route::post('/api/schedule/{id}/cancel', function ($id) {
     }
 });
 
+// Mark schedule as playing (called by auto-play JavaScript)
+Route::post('/api/schedule/{id}/playing', function ($id) {
+    try {
+        $schedule = ShowSchedule::findOrFail($id);
+        
+        // Only update if still pending (prevent duplicate plays)
+        if ($schedule->status !== 'pending') {
+            \Log::warning("[Auto-Play] Schedule #{$id} already {$schedule->status}, skipping");
+            return response()->json(['success' => true, 'message' => 'Already processed', 'status' => $schedule->status]);
+        }
+        
+        $schedule->update(['status' => 'completed']);
+        
+        ActivityLog::create([
+            'action' => 'Auto-Play Schedule',
+            'description' => "Auto-played: {$schedule->show->name} at " . $schedule->scheduled_at->format('H:i'),
+            'ip_address' => request()->ip(),
+        ]);
+        
+        \Log::info("[Auto-Play] Schedule #{$id} ({$schedule->show->name}) marked as completed");
+        
+        return response()->json(['success' => true, 'message' => 'Marked as completed']);
+    } catch (\Exception $e) {
+        \Log::error("[Auto-Play] Failed to mark schedule #{$id} as completed: " . $e->getMessage());
+        return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+    }
+});
+
 // ESP32 API Routes
 Route::get('/api/esp32/status', function () {
     $esp32Service = app(Esp32Service::class);
@@ -267,6 +295,56 @@ Route::get('/api/show/{id}/pending-count', function ($id) {
         'count' => $count,
     ]);
 });
+
+// NEW: FAST Audio Upload (Native, No Livewire Chunking!)
+Route::post('/api/upload-audio-fast', function (Illuminate\Http\Request $request) {
+    try {
+        \Log::info('[FAST UPLOAD] Starting upload...');
+        
+        $request->validate([
+            'audioFile' => 'required|file|mimes:mp3,wav,ogg,m4a|max:10240', // Max 10MB
+        ]);
+        
+        $file = $request->file('audioFile');
+        $extension = $file->getClientOriginalExtension();
+        $filename = time() . '_' . uniqid() . '.' . $extension;
+        
+        // Store directly to public/storage/audio (FAST!)
+        $path = $file->storeAs('audio', $filename, 'public');
+        
+        \Log::info('[FAST UPLOAD] File saved: ' . $path);
+        
+        return response()->json([
+            'success' => true,
+            'path' => $path,
+            'filename' => $file->getClientOriginalName(),
+            'size' => $file->getSize(),
+        ]);
+        
+    } catch (\Exception $e) {
+        \Log::error('[FAST UPLOAD] Error: ' . $e->getMessage());
+        return response()->json([
+            'success' => false,
+            'message' => $e->getMessage()
+        ], 500);
+    }
+})->withoutMiddleware([\App\Http\Middleware\VerifyCsrfToken::class]);
+
+// NEW: FAST Audio Streaming Route (bypass slow PHP file serving)
+Route::get('/api/audio/{filename}', function ($filename) {
+    $path = storage_path('app/public/audio/' . $filename);
+    
+    if (!file_exists($path)) {
+        abort(404);
+    }
+    
+    // Stream with proper headers for audio
+    return response()->file($path, [
+        'Content-Type' => 'audio/mpeg',
+        'Accept-Ranges' => 'bytes',
+        'Cache-Control' => 'public, max-age=3600',
+    ]);
+})->where('filename', '.*\.mp3$|.*\.wav$|.*\.ogg$|.*\.m4a$');
 
 // FIX: Fast schedule creation with proper response handling
 Route::post('/api/schedule/create', function () {

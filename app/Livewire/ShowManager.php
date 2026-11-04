@@ -154,40 +154,18 @@ class ShowManager extends Component
 
     public function scheduleShow($showId = null, $date = null, $time = null)
     {
-        logger()->info('=== scheduleShow METHOD CALLED ===', [
-            'showId_param' => $showId,
-            'date_param' => $date,
-            'time_param' => $time,
-        ]);
-        
         // Use passed parameters or fallback to properties
         $showId = $showId ?? $this->scheduleShowId;
         $date = $date ?? $this->scheduleDate;
         $time = $time ?? $this->scheduleTime;
         
-        logger()->info('=== scheduleShow AFTER FALLBACK ===', [
-            'showId' => $showId,
-            'date' => $date,
-            'time' => $time,
-        ]);
-        
         // Validate
         if (!$showId || !$date || !$time) {
-            logger()->error('=== VALIDATION FAILED ===', [
-                'showId' => $showId,
-                'date' => $date,
-                'time' => $time,
-            ]);
             $this->dispatch('error', message: 'Missing required data');
             return;
         }
 
         $scheduledAt = Carbon::parse($date.' '.$time);
-        
-        logger()->info('=== PARSED DATETIME ===', [
-            'scheduledAt' => $scheduledAt->toDateTimeString(),
-            'isPast' => $scheduledAt->isPast(),
-        ]);
 
         if ($scheduledAt->isPast()) {
             $this->dispatch('error', message: 'Cannot schedule in the past');
@@ -197,25 +175,32 @@ class ShowManager extends Component
         $show = Show::find($showId);
         
         if (!$show) {
-            logger()->error('=== SHOW NOT FOUND ===', ['showId' => $showId]);
             $this->dispatch('error', message: 'Show not found');
             return;
         }
-        
-        logger()->info('=== CREATING SCHEDULE ===', [
-            'show_id' => $showId,
-            'scheduled_at' => $scheduledAt,
-        ]);
 
         $schedule = ShowSchedule::create([
             'show_id' => $showId,
             'scheduled_at' => $scheduledAt,
             'status' => 'pending',
         ]);
-        
-        logger()->info('=== SCHEDULE CREATED ===', [
-            'schedule_id' => $schedule->id,
-            'schedule' => $schedule->toArray(),
+
+        ActivityLog::create([
+            'action' => 'Schedule Show',
+            'description' => "Scheduled show: {$show->name} for {$scheduledAt->format('Y-m-d H:i')}",
+            'ip_address' => request()->ip(),
+        ]);
+
+        // Clear cache
+        Cache::forget('shows_list');
+        Cache::forget('schedules_all');
+
+        // Reload shows to update counter
+        $this->loadShows();
+        $schedule = ShowSchedule::create([
+            'show_id' => $showId,
+            'scheduled_at' => $scheduledAt,
+            'status' => 'pending',
         ]);
 
         ActivityLog::create([
@@ -231,10 +216,6 @@ class ShowManager extends Component
         // Reload shows to update counter
         $this->loadShows();
         
-        logger()->info('=== SHOWS RELOADED ===', [
-            'total_shows' => $this->shows->count(),
-        ]);
-        
         // Close modal
         $this->showScheduleModal = false;
         $this->reset(['scheduleShowId', 'scheduleDate', 'scheduleTime']);
@@ -245,8 +226,6 @@ class ShowManager extends Component
     public function cancelSchedule($scheduleId)
     {
         try {
-            logger()->info('=== CANCEL SCHEDULE CALLED ===', ['scheduleId' => $scheduleId]);
-            
             $schedule = ShowSchedule::find($scheduleId);
 
             if (!$schedule) {
@@ -268,8 +247,6 @@ class ShowManager extends Component
 
             $show = $schedule->show;
             $schedule->update(['status' => 'cancelled']);
-            
-            logger()->info('=== SCHEDULE CANCELLED ===', ['schedule_id' => $schedule->id]);
 
             ActivityLog::create([
                 'action' => 'Cancel Schedule',
@@ -284,15 +261,10 @@ class ShowManager extends Component
             $this->loadShows();
             $this->loadSchedules();
             
-            logger()->info('=== SHOWS AND SCHEDULES RELOADED ===');
-            
             $this->dispatch('success', message: 'Schedule cancelled successfully!');
             
         } catch (\Exception $e) {
-            logger()->error('=== CANCEL SCHEDULE ERROR ===', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
-            ]);
+            \Log::error('Cancel schedule error: ' . $e->getMessage());
             $this->dispatch('error', message: 'Error cancelling schedule: ' . $e->getMessage());
         }
     }
@@ -383,6 +355,54 @@ class ShowManager extends Component
 
         $this->loadShows();
         $this->dispatch('success', message: 'Show updated successfully!');
+    }
+
+    /**
+     * Check for pending schedules that should be played now
+     * Called by JavaScript every 10 seconds
+     * FIXED: Wide backend window (±60s) but precise JavaScript trigger (±2s)
+     */
+    public function checkPendingSchedules()
+    {
+        $now = now();
+        
+        // WIDE WINDOW: Get schedules within ±60 seconds
+        // JavaScript will handle precise ±2 second triggering
+        $dueSchedules = ShowSchedule::where('status', 'pending')
+            ->where('scheduled_at', '<=', $now->copy()->addSeconds(60))
+            ->where('scheduled_at', '>=', $now->copy()->subSeconds(60))
+            ->with(['show', 'show.keyframes'])
+            ->get();
+        
+        if ($dueSchedules->isEmpty()) {
+            return [];
+        }
+        
+        \Log::info('[Auto-Play] Found schedules', [
+            'count' => $dueSchedules->count(),
+            'now' => $now->toDateTimeString(),
+            'schedules' => $dueSchedules->pluck('id', 'scheduled_at')->toArray()
+        ]);
+        
+        // Return schedule data for browser to play
+        return $dueSchedules->map(function($schedule) use ($now) {
+            // Build proper audio URL using Laravel Storage
+            $audioUrl = null;
+            if ($schedule->show->audio_file) {
+                // Use Storage::url() for files in storage/app/public
+                $audioUrl = \Storage::url($schedule->show->audio_file);
+            }
+            
+            return [
+                'id' => $schedule->id,
+                'show_id' => $schedule->show->id,
+                'show_name' => $schedule->show->name,
+                'audio_file' => $audioUrl,
+                'scheduled_at' => $schedule->scheduled_at->toIso8601String(),
+                'seconds_until_play' => $schedule->scheduled_at->diffInSeconds($now, false),
+                'keyframes' => $schedule->show->keyframes()->orderBy('timestamp')->get()
+            ];
+        })->toArray();
     }
 
     public function render()

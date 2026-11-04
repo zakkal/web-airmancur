@@ -62,15 +62,27 @@ class PlayShowJob implements ShouldQueue
                     $effectId = $keyframe->data['effect_id'] ?? 1;
                     $speed = $keyframe->data['speed'] ?? 50;
                     $brightness = $keyframe->data['brightness'] ?? 100;
+                    $decoder = $keyframe->decoder_id ?? 1;  // NEW: Get decoder from keyframe
+                    $channel = $keyframe->channel_id ?? 1;  // NEW: Get channel from keyframe
+                    
+                    // NEW: Check if custom RGB effect
+                    $customRgb = null;
+                    if (isset($keyframe->data['rgb_r'])) {
+                        $customRgb = [
+                            'r' => $keyframe->data['rgb_r'],
+                            'g' => $keyframe->data['rgb_g'],
+                            'b' => $keyframe->data['rgb_b'],
+                        ];
+                    }
 
-                    Log::info("Playing effect {$effectId} at {$timestamp}ms (Speed: {$speed}%, Brightness: {$brightness}%)");
+                    Log::info("Playing effect {$effectId} at {$timestamp}ms (Decoder: {$decoder}, Channel: {$channel}, Speed: {$speed}%, Brightness: {$brightness}%)");
 
                     // Set speed and brightness first
                     $esp32Service->setEffectSpeed($speed);
                     $esp32Service->setMasterBrightness($brightness);
 
-                    // Start effect
-                    $esp32Service->startEffect($effectId);
+                    // Start effect with decoder and channel
+                    $esp32Service->startEffect($effectId, $decoder, $channel, $customRgb);
 
                 } elseif ($keyframe->type === 'led') {
                     $red = $keyframe->data['red'] ?? 0;
@@ -90,10 +102,12 @@ class PlayShowJob implements ShouldQueue
                 } elseif ($keyframe->type === 'pump') {
                     $pumpId = $keyframe->data['pump_id'] ?? 1;
                     $speed = $keyframe->data['speed'] ?? 0;
+                    $decoder = $keyframe->decoder_id ?? 1;  // NEW: Get decoder from keyframe
+                    $channel = $keyframe->channel_id ?? 1;  // NEW: Get channel from keyframe
 
-                    Log::info("Setting pump {$pumpId} to {$speed}% at {$timestamp}ms");
+                    Log::info("Setting pump at {$timestamp}ms (Decoder: {$decoder}, Channel: {$channel}, Speed: {$speed}%)");
 
-                    $esp32Service->controlPump($pumpId, $speed);
+                    $esp32Service->controlPump($pumpId, $speed, $decoder, $channel);
                 }
             }
 
