@@ -1,0 +1,92 @@
+# ========================================
+# SHOW 2 CHOREOGRAPHY - TIMING TEMPLATE
+# ========================================
+# 
+# INSTRUCTIONS:
+# 1. Edit this file to design your choreography
+# 2. Run: php generate_show2.php
+# 3. Copy generated show2_data.h to firmware folder
+# 4. Upload firmware
+#
+# HARDWARE OPTIONS (pick one):
+# A) Pompa: 11 decoders × 16 channels = 176 channels
+# B) Lampu: 9 decoders × 30 channels = 270 channels  
+# C) RGB:   1 decoder  × 30 channels = 30 channels (10 RGB lights)
+#
+# ========================================
+# CONFIGURATION
+# ========================================
+
+# Choose hardware: POMPA | LAMPU | RGB
+HARDWARE = POMPA
+
+# Total duration in seconds (e.g., 180 for 3:00)
+DURATION = 180
+
+# Show name (for comments)
+SHOW_NAME = Custom Show 2
+
+# ========================================
+# KEYFRAME DEFINITIONS
+# ========================================
+# 
+# Format: TIME | DECODER_SPEC
+# 
+# TIME: seconds (0.00 format)
+# DECODER_SPEC examples:
+#   - "1:ALL" = Decoder 1, all channels ON
+#   - "1,2,3:ALL" = Decoders 1,2,3 all channels ON
+#   - "1:[1,2,3,4]" = Decoder 1, channels 1,2,3,4 ON
+#   - "10:[15,16]" = Decoder 10, channels 15,16 ON
+#   - "CLEAR" = Turn everything OFF
+#   - "FINALE" = Special: ALL decoders ALL channels ON
+#
+# TIMING TIPS:
+# - 00:00 is START (no delay!)
+# - Use intervals of 2-10 seconds for relay safety
+# - For curtain effects, use separate keyframes per step
+#
+# ========================================
+
+# Example choreography (delete and write your own):
+
+00.00 | CLEAR
+02.00 | 1:ALL
+04.00 | 2:ALL
+06.00 | 3:ALL
+08.00 | 1,2,3:ALL
+10.00 | CLEAR
+12.00 | 10:[15,16]
+14.00 | 11:[1,2,4,5,6,7]
+16.00 | FINALE
+20.00 | CLEAR
+
+# ========================================
+# SPECIAL EFFECTS (OPTIONAL)
+# ========================================
+
+# CURTAIN EFFECT: Smooth channel-by-channel OFF
+# Format: CURTAIN | start_time | duration | decoders
+# Example: CURTAIN | 25.00 | 5.00 | 4,6,7
+# This will turn OFF decoders 4,6,7 smoothly over 5 seconds
+
+# CHASE EFFECT: Sequential channel activation
+# Format: CHASE | start_time | duration | decoders | direction
+# Example: CHASE | 30.00 | 10.00 | 1,2,3 | FORWARD
+# Direction: FORWARD or REVERSE
+
+# LOOP SECTION: Repeat a time range
+# Format: LOOP | start | end | loop_start | loop_duration
+# Example: LOOP | 0 | 10 | 50 | 60
+# This loops keyframes from 0-10s, starting at 50s for 60s duration
+
+# ========================================
+# NOTES
+# ========================================
+# 
+# - Save this file after editing
+# - Run: php generate_show2.php
+# - Check output: show2_data.h created successfully
+# - Upload to ESP32 and test!
+# 
+# ========================================

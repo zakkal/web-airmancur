@@ -26,31 +26,167 @@ Route::get('/show/{id}', function ($id) {
 
 // API endpoint untuk get keyframes (untuk audio sync)
 Route::get('/api/show/{id}/keyframes', function ($id) {
-    $show = Show::findOrFail($id);
+    try {
+        $show = Show::findOrFail($id);
 
+        // Get keyframes - data is already decoded by Eloquent casts
+        $keyframes = $show->keyframes()->orderBy('timestamp')->get()->map(function($kf) {
+            // If data is string, decode it. If already array, use as-is
+            $data = is_string($kf->data) ? json_decode($kf->data, true) : $kf->data;
+            
+            return [
+                'id' => $kf->id,
+                'timestamp' => $kf->timestamp,
+                'type' => $kf->type,
+                'data' => $data,
+                'decoder_id' => $kf->decoder_id,
+                'channel_id' => $kf->channel_id,
+            ];
+        });
+
+        return response()->json([
+            'show_id' => $show->id,
+            'show_name' => $show->name,
+            'duration' => $show->duration,
+            'keyframes' => $keyframes,
+        ]);
+    } catch (\Exception $e) {
+        return response()->json([
+            'error' => $e->getMessage(),
+            'trace' => $e->getTraceAsString()
+        ], 500);
+    }
+});
+
+// Debug route
+Route::get('/api/test/keyframes', function () {
+    $show = Show::find(48);
     return response()->json([
-        'show_id' => $show->id,
-        'show_name' => $show->name,
-        'duration' => $show->duration,
-        'keyframes' => $show->keyframes()->orderBy('timestamp')->get(['id', 'timestamp', 'type', 'data']),
+        'show_exists' => $show ? true : false,
+        'keyframes_count' => $show ? $show->keyframes()->count() : 0,
+        'raw_keyframes' => $show ? $show->keyframes()->get() : []
     ]);
+});
+
+// MQTT API endpoints for show playback
+Route::post('/api/mqtt/effect/play', function () {
+    $esp32Service = app(\App\Services\Esp32Service::class);
+    
+    $decoder = request('decoder', 1);
+    $channel = request('channel', 1);
+    $effect = request('effect', 1);
+    $speed = request('speed', 50);
+    $brightness = request('brightness', 100);
+    
+    $result = $esp32Service->playEffect($decoder, $channel, $effect, $speed, $brightness);
+    
+    return response()->json(['success' => $result]);
+});
+
+Route::post('/api/mqtt/effect/stop', function () {
+    $esp32Service = app(\App\Services\Esp32Service::class);
+    
+    $decoder = request('decoder');
+    $channel = request('channel');
+    
+    $result = $esp32Service->stopEffect($decoder, $channel);
+    
+    return response()->json(['success' => $result]);
+});
+
+Route::post('/api/mqtt/pump/control', function () {
+    $esp32Service = app(\App\Services\Esp32Service::class);
+    
+    $decoder = request('decoder', 1);
+    $channel = request('channel', 1);
+    $speed = request('speed', 0);
+    
+    $result = $esp32Service->controlPump(1, $speed, $decoder, $channel);
+    
+    return response()->json(['success' => $result]);
 });
 
 Route::get('/choreography-editor', function () {
     return view('pages.choreography-editor');
 });
 
+Route::get('/timer-editor', function () {
+    return view('pages.timer-editor');
+})->name('timer-editor');
+
 Route::get('/analytics', function () {
     return view('pages.analytics');
+});
+
+// Quick Control API (via MQTT)
+Route::post('/api/quick-control/on', function (Esp32Service $esp32) {
+    try {
+        // Turn ON all decoders (1-7)
+        for ($d = 1; $d <= 7; $d++) {
+            $esp32->turnOnAll($d);
+        }
+        
+        ActivityLog::create([
+            'action' => 'Quick Control',
+            'description' => 'All lights turned ON via Quick Control (MQTT)',
+            'ip_address' => request()->ip(),
+        ]);
+        
+        return response()->json(['status' => 'ok', 'message' => 'All lights turned ON']);
+    } catch (\Exception $e) {
+        return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+    }
+});
+
+Route::post('/api/quick-control/off', function (Esp32Service $esp32) {
+    try {
+        // Turn OFF all decoders (1-7)
+        for ($d = 1; $d <= 7; $d++) {
+            $esp32->turnOffAll($d);
+        }
+        
+        ActivityLog::create([
+            'action' => 'Quick Control',
+            'description' => 'All lights turned OFF via Quick Control (MQTT)',
+            'ip_address' => request()->ip(),
+        ]);
+        
+        return response()->json(['status' => 'ok', 'message' => 'All lights turned OFF']);
+    } catch (\Exception $e) {
+        return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+    }
 });
 
 Route::get('/settings', function () {
     return view('pages.settings');
 });
 
+Route::get('/decoder-management', function () {
+    return view('pages.decoder-management');
+})->name('decoder.management');
+
+Route::get('/effect-tester', function () {
+    return view('pages.effect-tester');
+})->name('effect.tester');
+
+Route::get('/show-decoder-config', function () {
+    return view('pages.show-decoder-config');
+})->name('show.decoder.config');
+
+Route::get('/show-decoder-no-audio', \App\Livewire\ShowTimerEditor::class)->name('show.decoder.no-audio');
+
+Route::get('/show-decoder/{id}', function ($id) {
+    return view('pages.show-decoder-editor', ['id' => $id]);
+})->name('show.decoder.edit');
+
 Route::get('/settings/channels', function () {
     return view('pages.channel-configuration');
 })->name('settings.channels');
+
+// Monas Control - Professional UI for 9 Decoder System  
+Route::get('/monas-control', function () {
+    return view('pages.monas-control-v2');
+})->name('monas.control');
 
 // Quick cancel schedule without Livewire (untuk avoid ESP32 timeout blocking)
 Route::post('/api/schedule/{id}/cancel', function ($id) {
@@ -334,17 +470,40 @@ Route::post('/api/upload-audio-fast', function (Illuminate\Http\Request $request
 Route::get('/api/audio/{filename}', function ($filename) {
     $path = storage_path('app/public/audio/' . $filename);
     
+    \Log::info('[AUDIO ROUTE] Requested file: ' . $filename);
+    \Log::info('[AUDIO ROUTE] Full path: ' . $path);
+    \Log::info('[AUDIO ROUTE] File exists: ' . (file_exists($path) ? 'YES' : 'NO'));
+    
     if (!file_exists($path)) {
-        abort(404);
+        \Log::error('[AUDIO ROUTE] File not found: ' . $path);
+        
+        // Try alternative paths
+        $altPath1 = storage_path('app/audio/' . $filename);
+        $altPath2 = public_path('storage/audio/' . $filename);
+        
+        \Log::info('[AUDIO ROUTE] Trying alternative path 1: ' . $altPath1 . ' - ' . (file_exists($altPath1) ? 'EXISTS' : 'NOT FOUND'));
+        \Log::info('[AUDIO ROUTE] Trying alternative path 2: ' . $altPath2 . ' - ' . (file_exists($altPath2) ? 'EXISTS' : 'NOT FOUND'));
+        
+        abort(404, 'Audio file not found: ' . $filename);
     }
+    
+    // Determine MIME type
+    $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+    $mimeTypes = [
+        'mp3' => 'audio/mpeg',
+        'wav' => 'audio/wav',
+        'ogg' => 'audio/ogg',
+        'm4a' => 'audio/mp4',
+    ];
+    $mimeType = $mimeTypes[$extension] ?? 'audio/mpeg';
     
     // Stream with proper headers for audio
     return response()->file($path, [
-        'Content-Type' => 'audio/mpeg',
+        'Content-Type' => $mimeType,
         'Accept-Ranges' => 'bytes',
         'Cache-Control' => 'public, max-age=3600',
     ]);
-})->where('filename', '.*\.mp3$|.*\.wav$|.*\.ogg$|.*\.m4a$');
+})->where('filename', '.*\.(mp3|wav|ogg|m4a)$');
 
 // FIX: Fast schedule creation with proper response handling
 Route::post('/api/schedule/create', function () {

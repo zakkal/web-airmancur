@@ -109,13 +109,32 @@
                     <span class="font-medium text-sm">Manual Control</span>
                 </a>
 
-                <a href="/show-manager" wire:navigate.hover class="group flex items-center space-x-3 px-3 py-2.5 rounded-lg transition cursor-pointer {{ request()->is('show-manager*') || request()->is('show/*') ? 'bg-gradient-to-r from-green-600 to-emerald-600 text-white shadow-lg' : 'text-gray-400 hover:bg-gray-800 hover:text-white' }}">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                    <span class="font-medium text-sm">Shows</span>
-                </a>
+                <!-- Shows (Expandable) -->
+                <div x-data="{ open: {{ request()->is('show-manager*') || request()->is('show/*') || request()->is('show-decoder-config') ? 'true' : 'false' }} }">
+                    <button @click="open = !open" class="group flex items-center justify-between w-full px-3 py-2.5 rounded-lg transition cursor-pointer {{ request()->is('show-manager*') || request()->is('show/*') || request()->is('show-decoder-config') ? 'bg-gradient-to-r from-green-600 to-emerald-600 text-white shadow-lg' : 'text-gray-400 hover:bg-gray-800 hover:text-white' }}">
+                        <div class="flex items-center space-x-3">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            <span class="font-medium text-sm">📺 Shows</span>
+                        </div>
+                        <svg class="w-4 h-4 transition-transform" :class="open ? 'rotate-180' : ''" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"></path>
+                        </svg>
+                    </button>
+                    
+                    <div x-show="open" x-collapse class="ml-6 mt-1 space-y-1">
+                        <a href="/show-manager" wire:navigate.hover class="group flex items-center space-x-3 px-3 py-2 rounded-lg transition cursor-pointer {{ request()->is('show-manager*') || request()->is('show/*') ? 'bg-gray-800 text-white' : 'text-gray-500 hover:bg-gray-800 hover:text-white' }}">
+                            <span class="text-xs">📋</span>
+                            <span class="font-medium text-sm">Show Manager</span>
+                        </a>
+                        <a href="/show-decoder-config" wire:navigate.hover class="group flex items-center space-x-3 px-3 py-2 rounded-lg transition cursor-pointer {{ request()->is('show-decoder-config') ? 'bg-gray-800 text-white' : 'text-gray-500 hover:bg-gray-800 hover:text-white' }}">
+                            <span class="text-xs">✨</span>
+                            <span class="font-medium text-sm">Show Decoder Config</span>
+                        </a>
+                    </div>
+                </div>
 
                 <a href="/choreography-editor" wire:navigate.hover class="group flex items-center space-x-3 px-3 py-2.5 rounded-lg transition cursor-pointer {{ request()->is('choreography-editor') ? 'bg-gradient-to-r from-orange-600 to-red-600 text-white shadow-lg' : 'text-gray-400 hover:bg-gray-800 hover:text-white' }}">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -145,6 +164,32 @@
                     </svg>
                     <span class="font-medium text-sm">Channel Config</span>
                 </a>
+
+                <!-- Decoder Config (Expandable) -->
+                <div x-data="{ open: {{ request()->is('decoder-management') || request()->is('effect-tester') ? 'true' : 'false' }} }">
+                    <button @click="open = !open" class="group flex items-center justify-between w-full px-3 py-2.5 rounded-lg transition cursor-pointer {{ request()->is('decoder-management') || request()->is('effect-tester') ? 'bg-gradient-to-r from-teal-600 to-cyan-600 text-white shadow-lg' : 'text-gray-400 hover:bg-gray-800 hover:text-white' }}">
+                        <div class="flex items-center space-x-3">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path>
+                            </svg>
+                            <span class="font-medium text-sm">🔧 Decoder Config</span>
+                        </div>
+                        <svg class="w-4 h-4 transition-transform" :class="open ? 'rotate-180' : ''" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"></path>
+                        </svg>
+                    </button>
+                    
+                    <div x-show="open" x-collapse class="ml-6 mt-1 space-y-1">
+                        <a href="/decoder-management" wire:navigate.hover class="group flex items-center space-x-3 px-3 py-2 rounded-lg transition cursor-pointer {{ request()->is('decoder-management') ? 'bg-gray-800 text-white' : 'text-gray-500 hover:bg-gray-800 hover:text-white' }}">
+                            <span class="text-xs">📦</span>
+                            <span class="font-medium text-sm">Decoders</span>
+                        </a>
+                        <a href="/effect-tester" wire:navigate.hover class="group flex items-center space-x-3 px-3 py-2 rounded-lg transition cursor-pointer {{ request()->is('effect-tester') ? 'bg-gray-800 text-white' : 'text-gray-500 hover:bg-gray-800 hover:text-white' }}">
+                            <span class="text-xs">✨</span>
+                            <span class="font-medium text-sm">Effects</span>
+                        </a>
+                    </div>
+                </div>
             </nav>
 
             <div class="p-4 border-t border-gray-800 flex-shrink-0 space-y-3">
@@ -238,23 +283,43 @@
             });
         });
         
-        // Quick Power Control Functions - GLOBAL
+        // Quick Power Control Functions - GLOBAL (via Laravel MQTT)
         window.quickPowerOn = function() {
-            fetch(`http://${window.ESP32_IP}/api/all/on`, {
+            // Send to Laravel backend (will use MQTT)
+            fetch('/api/quick-control/on', {
                 method: 'POST',
-                mode: 'no-cors'
-            }).catch(() => {});
-            
-            window.showNotification('Lights turned ON', 'success');
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                window.showNotification('All lights turned ON via MQTT', 'success');
+            })
+            .catch(error => {
+                console.error('Quick ON error:', error);
+                window.showNotification('Failed to turn ON', 'error');
+            });
         };
 
         window.quickPowerOff = function() {
-            fetch(`http://${window.ESP32_IP}/api/all/off`, {
+            // Send to Laravel backend (will use MQTT)
+            fetch('/api/quick-control/off', {
                 method: 'POST',
-                mode: 'no-cors'
-            }).catch(() => {});
-            
-            window.showNotification('All turned OFF', 'success');
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                window.showNotification('All lights turned OFF via MQTT', 'success');
+            })
+            .catch(error => {
+                console.error('Quick OFF error:', error);
+                window.showNotification('Failed to turn OFF', 'error');
+            });
         };
         
         // ========================================

@@ -1,46 +1,45 @@
-<style>
-    /* Marquee animation - scroll kanan ke kiri, hilang, muncul lagi dari kanan */
-    @keyframes marquee {
-        0% {
-            transform: translateX(100%);
-        }
-        100% {
-            transform: translateX(-100%);
-        }
-    }
-
-    .marquee-container {
-        overflow: hidden;
-        position: relative;
-    }
-
-    .marquee-text {
-        display: inline-block;
-        white-space: nowrap;
-        animation: marquee 10s linear infinite;
-    }
-
-    /* Lebih cepat saat hover */
-    .group:hover .marquee-text {
-        animation-duration: 5s;
-    }
-    
-    /* Slide in animation for notifications */
-    @keyframes slideInRight {
-        from {
-            transform: translateX(400px);
-            opacity: 0;
-        }
-        to {
-            transform: translateX(0);
-            opacity: 1;
-        }
-    }
-</style>
-
 <div class="space-y-8" x-data="{ 
     viewSchedulesModal: false
 }">
+    <style>
+        /* Marquee animation - scroll kanan ke kiri, hilang, muncul lagi dari kanan */
+        @keyframes marquee {
+            0% {
+                transform: translateX(100%);
+            }
+            100% {
+                transform: translateX(-100%);
+            }
+        }
+
+        .marquee-container {
+            overflow: hidden;
+            position: relative;
+        }
+
+        .marquee-text {
+            display: inline-block;
+            white-space: nowrap;
+            animation: marquee 10s linear infinite;
+        }
+
+        /* Lebih cepat saat hover */
+        .group:hover .marquee-text {
+            animation-duration: 5s;
+        }
+        
+        /* Slide in animation for notifications */
+        @keyframes slideInRight {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+    </style>
     
     <!-- Header -->
     <div class="bg-white border-b-2 border-gray-200 rounded-xl p-6 mb-6 shadow-sm">
@@ -142,7 +141,8 @@
         @forelse($shows as $show)
         <div class="bg-white rounded-xl border border-gray-200 hover:border-blue-500 hover:shadow-xl transition-all duration-300 overflow-hidden group">
             <!-- Header Compact & Clean dengan Marquee Animation -->
-            <div class="bg-gradient-to-r from-blue-600 to-blue-500 p-3">
+            <!-- Bedakan warna header berdasarkan source -->
+            <div class="{{ $show->source === 'effect-tester' ? 'bg-gradient-to-r from-purple-600 to-pink-500' : 'bg-gradient-to-r from-blue-600 to-blue-500' }} p-3">
                 <div class="flex items-center justify-between mb-1.5">
                     <!-- Title dengan Marquee - scroll horizontal -->
                     <div class="flex-1 marquee-container mr-2">
@@ -150,20 +150,33 @@
                             {{ $show->name }}
                         </h3>
                     </div>
-                    @if($currentlyPlaying == $show->id)
-                    <span class="px-2 py-0.5 bg-green-400 text-white rounded text-xs font-bold flex items-center space-x-1 flex-shrink-0">
-                        <span class="w-1 h-1 bg-white rounded-full animate-pulse"></span>
-                        <span>LIVE</span>
-                    </span>
-                    @endif
+                    <div class="flex items-center space-x-1 flex-shrink-0">
+                        <!-- Source Badge -->
+                        @if($show->source === 'effect-tester')
+                            <span class="px-2 py-0.5 bg-white/30 backdrop-blur-sm text-white rounded text-xs font-bold">
+                                ✨ Effect
+                            </span>
+                        @else
+                            <span class="px-2 py-0.5 bg-white/30 backdrop-blur-sm text-white rounded text-xs font-bold">
+                                🎵 Audio
+                            </span>
+                        @endif
+                        
+                        @if($currentlyPlaying == $show->id)
+                        <span class="px-2 py-0.5 bg-green-400 text-white rounded text-xs font-bold flex items-center space-x-1">
+                            <span class="w-1 h-1 bg-white rounded-full animate-pulse"></span>
+                            <span>LIVE</span>
+                        </span>
+                        @endif
+                    </div>
                 </div>
                 
-                <p class="text-blue-50 text-xs truncate mb-1.5">
+                <p class="{{ $show->source === 'effect-tester' ? 'text-purple-50' : 'text-blue-50' }} text-xs truncate mb-1.5">
                     {{ $show->description ?: 'No description' }}
                 </p>
                 
                 <div class="flex items-center justify-between">
-                    <span class="text-blue-100 text-xs">Duration</span>
+                    <span class="{{ $show->source === 'effect-tester' ? 'text-purple-100' : 'text-blue-100' }} text-xs">Duration</span>
                     <span class="px-2 py-0.5 bg-white/20 backdrop-blur-sm text-white rounded text-xs font-semibold">
                         {{ gmdate('i:s', $show->duration) }}
                     </span>
@@ -559,8 +572,78 @@
             </div>
         </div>
     </div>
-</div>
 
+    <!-- Timer Show Modal -->
+    <div x-show="$wire.showTimerModal"
+         x-cloak
+         class="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
+         @click.self="$wire.set('showTimerModal', false)">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+            <!-- Header -->
+            <div class="bg-gradient-to-r from-purple-600 to-pink-600 px-6 py-4">
+                <h3 class="text-xl font-bold text-white flex items-center space-x-2">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <span>Create Timer Show</span>
+                </h3>
+                <p class="text-purple-100 text-sm mt-1">Show without audio, manual duration</p>
+            </div>
+
+            <!-- Body -->
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Show Name *</label>
+                    <input type="text"
+                           wire:model="timerShowName"
+                           placeholder="Timer Show Name"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition">
+                    @error('timerShowName')
+                    <span class="text-red-500 text-xs mt-1">{{ $message }}</span>
+                    @enderror
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Duration (seconds) *</label>
+                    <input type="number"
+                           wire:model="timerShowDuration"
+                           min="10" 
+                           max="600"
+                           step="1"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition">
+                    <p class="text-xs text-gray-500 mt-1">
+                        10 seconds to 10 minutes ({{ gmdate('i:s', $timerShowDuration) }} minutes)
+                    </p>
+                    @error('timerShowDuration')
+                    <span class="text-red-500 text-xs mt-1">{{ $message }}</span>
+                    @enderror
+                </div>
+
+                <div class="bg-purple-50 border border-purple-200 rounded-lg p-4">
+                    <p class="text-sm text-purple-900 flex items-start space-x-2">
+                        <svg class="w-5 h-5 text-purple-600 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"></path>
+                        </svg>
+                        <span>
+                            <strong>Timer Show</strong> doesn't use audio. You manually set the duration and choreograph effects on a timeline.
+                        </span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="bg-gray-50 px-6 py-4 flex space-x-3">
+                <button @click="$wire.set('showTimerModal', false)"
+                        class="flex-1 px-4 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 font-semibold transition">
+                    Cancel
+                </button>
+                <button wire:click="createTimerShow"
+                        class="flex-1 px-4 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg hover:from-purple-700 hover:to-pink-700 font-semibold transition shadow-lg">
+                    Create & Edit
+                </button>
+            </div>
+        </div>
+    </div>
 
 <script>
 // ===================================================================
@@ -638,17 +721,21 @@ async function checkAndPlayScheduledShows() {
                 if (!window[preloadKey]) {
                     let audioUrl = schedule.audio_file;
                     
-                    // NORMALIZE URL: Convert to FAST API route
-                    // Extract filename from path (e.g., "audio/123.mp3" -> "123.mp3")
+                    // NORMALIZE URL: Extract filename from path
+                    // Handle both formats:
+                    // - "/storage/audio/123.mp3" -> "123.mp3"
+                    // - "audio/123.mp3" -> "123.mp3"
+                    // - "123.mp3" -> "123.mp3"
                     const filename = audioUrl.split('/').pop();
                     
-                    // Use FAST API route instead of symlink
-                    audioUrl = `/api/audio/${filename}`;
+                    // Use FAST API route with cache-busting (prevent 404 cache)
+                    const timestamp = Date.now();
+                    audioUrl = `/api/audio/${filename}?t=${timestamp}`;
                     
                     console.log(`[Schedule Auto-Play] 📥 PRELOADING audio "${schedule.show_name}" (${diffSeconds}s until play)`);
-                    console.log(`[Schedule Auto-Play] 📥 Audio URL: ${audioUrl}`);
                     console.log(`[Schedule Auto-Play] 📥 Original audio_file: ${schedule.audio_file}`);
-                    console.log(`[Schedule Auto-Play] 🔍 URL Type: ${typeof audioUrl}, Starts with /: ${audioUrl.startsWith('/')}`);
+                    console.log(`[Schedule Auto-Play] 📥 Extracted filename: ${filename}`);
+                    console.log(`[Schedule Auto-Play] 📥 Final audio URL (with cache-bust): ${audioUrl}`);
                     
                     const preloadAudio = new Audio();
                     preloadAudio.src = audioUrl;
@@ -673,10 +760,24 @@ async function checkAndPlayScheduledShows() {
                     });
                     
                     preloadAudio.addEventListener('error', (e) => {
-                        console.error(`[Schedule Auto-Play] ❌ Audio preload error:`, preloadAudio.error);
-                        console.error(`[Schedule Auto-Play] ❌ Error code:`, preloadAudio.error?.code);
-                        console.error(`[Schedule Auto-Play] ❌ Error message:`, preloadAudio.error?.message);
-                        console.error(`[Schedule Auto-Play] ❌ Audio URL:`, audioUrl);
+                        console.error(`[Schedule Auto-Play] ❌ Audio preload ERROR!`);
+                        console.error(`[Schedule Auto-Play] ❌ Audio URL: ${audioUrl}`);
+                        console.error(`[Schedule Auto-Play] ❌ Network State: ${preloadAudio.networkState}`);
+                        console.error(`[Schedule Auto-Play] ❌ Ready State: ${preloadAudio.readyState}`);
+                        
+                        if (preloadAudio.error) {
+                            console.error(`[Schedule Auto-Play] ❌ Error Code: ${preloadAudio.error.code}`);
+                            console.error(`[Schedule Auto-Play] ❌ Error Message: ${preloadAudio.error.message}`);
+                            
+                            // Decode error codes
+                            const errorCodes = {
+                                1: 'MEDIA_ERR_ABORTED - Download aborted by user',
+                                2: 'MEDIA_ERR_NETWORK - Network error while downloading',
+                                3: 'MEDIA_ERR_DECODE - Error decoding audio file',
+                                4: 'MEDIA_ERR_SRC_NOT_SUPPORTED - Audio format not supported or file not found'
+                            };
+                            console.error(`[Schedule Auto-Play] ❌ Error Type: ${errorCodes[preloadAudio.error.code] || 'Unknown'}`);
+                        }
                         
                         // Don't store failed preload
                         delete window[preloadKey];
@@ -749,7 +850,13 @@ async function checkAndPlayScheduledShows() {
                             if (schedule.keyframes && schedule.keyframes.length > 0) {
                                 console.log('[Schedule Auto-Play] 💡 Starting LIGHTS:', schedule.keyframes.length, 'keyframes');
                                 console.log('[Schedule Auto-Play] 💡 Keyframes data:', schedule.keyframes);
-                                playLightKeyframesBulletproof(schedule.keyframes);
+                                console.log('[Schedule Auto-Play] 🔁 Loop count:', schedule.loop_count || 0);
+                                console.log('[Schedule Auto-Play] ⏱️ Duration:', schedule.duration || 0, 'seconds');
+                                
+                                // NEW: Use loop-aware function
+                                const loopCount = schedule.loop_count || 0;
+                                const duration = schedule.duration || 0;
+                                playShowWithLoop(schedule.keyframes, duration, loopCount);
                             } else {
                                 console.error('[Schedule Auto-Play] ❌ NO KEYFRAMES! Schedule ID:', schedule.id);
                             }
@@ -808,7 +915,13 @@ async function checkAndPlayScheduledShows() {
                     if (schedule.keyframes && schedule.keyframes.length > 0) {
                         console.log('[Schedule Auto-Play] 💡 Starting LIGHTS:', schedule.keyframes.length, 'keyframes');
                         console.log('[Schedule Auto-Play] 💡 Keyframes data:', schedule.keyframes);
-                        playLightKeyframesBulletproof(schedule.keyframes);
+                        console.log('[Schedule Auto-Play] 🔁 Loop count:', schedule.loop_count || 0);
+                        console.log('[Schedule Auto-Play] ⏱️ Duration:', schedule.duration || 0, 'seconds');
+                        
+                        // NEW: Use loop-aware function
+                        const loopCount = schedule.loop_count || 0;
+                        const duration = schedule.duration || 0;
+                        playShowWithLoop(schedule.keyframes, duration, loopCount);
                     } else {
                         console.error('[Schedule Auto-Play] ❌ NO KEYFRAMES! Schedule ID:', schedule.id);
                     }
@@ -867,14 +980,83 @@ async function checkAndPlayScheduledShows() {
 // ===================================================================
 // BULLETPROOF LIGHT PLAYBACK - GUARANTEED TO WORK
 // ===================================================================
+// NEW: Play show with loop support
+// ===================================================================
+function playShowWithLoop(keyframes, duration, loopCount) {
+    console.log('[🔁 LOOP] Starting show with loop_count:', loopCount);
+    console.log('[🔁 LOOP] Duration:', duration, 'seconds');
+    console.log('[🔁 LOOP] Keyframes:', keyframes.length);
+    
+    if (loopCount === 0) {
+        // No loop - play once
+        console.log('[🔁 LOOP] No loop - playing once');
+        playLightKeyframesBulletproof(keyframes);
+    } else if (loopCount === -1) {
+        // Loop forever
+        console.log('[🔁 LOOP] Loop FOREVER - will repeat until manually stopped');
+        
+        function playLoop() {
+            playLightKeyframesBulletproof(keyframes);
+            // Schedule next loop after duration ends
+            const loopTimeout = setTimeout(playLoop, duration * 1000);
+            // Store timeout ID so it can be stopped
+            window.currentLoopTimeout = loopTimeout;
+        }
+        
+        playLoop(); // Start first loop
+    } else {
+        // Loop N times (loopCount = 1 means play 2x total)
+        const totalPlays = loopCount + 1;
+        console.log(`[🔁 LOOP] Loop ${loopCount}x - will play ${totalPlays}x total`);
+        
+        let playCount = 0;
+        
+        function playLoop() {
+            playCount++;
+            console.log(`[🔁 LOOP] Play #${playCount} of ${totalPlays}`);
+            playLightKeyframesBulletproof(keyframes);
+            
+            if (playCount < totalPlays) {
+                // Schedule next loop
+                setTimeout(playLoop, duration * 1000);
+            } else {
+                console.log('[🔁 LOOP] ✅ All loops completed!');
+            }
+        }
+        
+        playLoop(); // Start first loop
+    }
+}
+
+// Stop current loop (for loop forever)
+function stopCurrentLoop() {
+    if (window.currentLoopTimeout) {
+        clearTimeout(window.currentLoopTimeout);
+        console.log('[🔁 LOOP] Stopped forever loop');
+    }
+}
+
+// ===================================================================
 // This function MUST work even if audio, Livewire, or network fails
 // Direct ESP32 communication, no dependencies
 
 function playLightKeyframesBulletproof(keyframes) {
-    const esp32Ip = '{{ config("esp32.ip", "192.168.43.161") }}';
+    const esp32Ip = '{{ config("esp32.ip", "192.168.1.10") }}'; // Updated default to match .env
     
-    console.log('[💡 LIGHTS] Playing', keyframes.length, 'keyframes on ESP32:', esp32Ip);
+    console.log('[💡 LIGHTS] ESP32 IP:', esp32Ip);
+    console.log('[💡 LIGHTS] Playing', keyframes.length, 'keyframes');
     console.log('[💡 LIGHTS] This will work even if audio fails!');
+    
+    // CRITICAL: Test ESP32 connection first
+    fetch(`http://${esp32Ip}/api/status`, {
+        method: 'GET',
+        mode: 'no-cors'
+    }).then(() => {
+        console.log('[💡 LIGHTS] ✅ ESP32 is ONLINE');
+    }).catch((err) => {
+        console.error('[💡 LIGHTS] ❌ ESP32 OFFLINE or UNREACHABLE!', err);
+        console.error('[💡 LIGHTS] ❌ Check IP:', esp32Ip);
+    });
     
     keyframes.forEach((keyframe, index) => {
         setTimeout(() => {
@@ -920,53 +1102,68 @@ function playLightKeyframesBulletproof(keyframes) {
                     const effectId = keyframe.data.effect_id || 1;
                     const speed = keyframe.data.speed || 50;
                     const brightness = keyframe.data.brightness || 100;
+                    const decoder = keyframe.decoder_id || 1;  // CRITICAL: Get decoder
+                    const channel = keyframe.channel_id || 1;  // CRITICAL: Get channel
                     
-                    console.log(`[💡 LIGHTS] ${timeStr} - Effect ${effectId}, speed=${speed}%, brightness=${brightness}%`);
+                    console.log(`[💡 LIGHTS] ${timeStr} - Effect ${effectId}, Decoder ${decoder}, Channel ${channel}, speed=${speed}%, brightness=${brightness}%`);
                     
-                    // Fire all commands (no waiting, no error handling)
+                    // Fire all commands with logging
                     fetch(`http://${esp32Ip}/api/effect/speed`, {
                         method: 'POST',
-                        mode: 'no-cors',
+                        mode: 'cors',  // Changed from no-cors to see errors
                         headers: {'Content-Type': 'application/json'},
                         body: JSON.stringify({speed: speed})
-                    }).catch(() => {});
+                    }).then(() => {
+                        console.log(`[💡 LIGHTS] ✅ Speed set to ${speed}%`);
+                    }).catch((err) => {
+                        console.error(`[💡 LIGHTS] ❌ Failed to set speed:`, err);
+                    });
                     
                     fetch(`http://${esp32Ip}/api/effect/brightness`, {
                         method: 'POST',
-                        mode: 'no-cors',
+                        mode: 'cors',  // Changed from no-cors
                         headers: {'Content-Type': 'application/json'},
                         body: JSON.stringify({brightness: brightness})
-                    }).catch(() => {});
+                    }).then(() => {
+                        console.log(`[💡 LIGHTS] ✅ Brightness set to ${brightness}%`);
+                    }).catch((err) => {
+                        console.error(`[💡 LIGHTS] ❌ Failed to set brightness:`, err);
+                    });
                     
                     fetch(`http://${esp32Ip}/api/effect/start`, {
                         method: 'POST',
-                        mode: 'no-cors',
+                        mode: 'cors',  // Changed from no-cors
                         headers: {'Content-Type': 'application/json'},
                         body: JSON.stringify({
                             effect: effectId,
-                            decoder: keyframe.decoder_id || 1,
-                            channel: keyframe.channel_id || 1
+                            decoder: decoder,
+                            channel: channel
                         })
-                    }).catch(() => {});
+                    }).then(() => {
+                        console.log(`[💡 LIGHTS] ✅ Effect ${effectId} started on Decoder ${decoder} Channel ${channel}`);
+                    }).catch((err) => {
+                        console.error(`[💡 LIGHTS] ❌ Failed to start effect:`, err);
+                    });
                 }
                 
             } else if (keyframe.type === 'led') {
                 const r = keyframe.data.red || 0;
                 const g = keyframe.data.green || 0;
                 const b = keyframe.data.blue || 0;
+                const decoder = keyframe.decoder_id || 1;  // NEW: Get decoder
+                const channel = keyframe.channel_id || 1;  // NEW: Get channel
                 
-                console.log(`[💡 LIGHTS] ${timeStr} - LED RGB(${r},${g},${b})`);
+                console.log(`[💡 LIGHTS] ${timeStr} - LED RGB(${r},${g},${b}) Decoder ${decoder} Channel ${channel}`);
                 
                 fetch(`http://${esp32Ip}/api/effect/stop`, {method: 'POST', mode: 'no-cors'}).catch(() => {});
                 
-                for (let ch = 1; ch <= 4; ch++) {
-                    fetch(`http://${esp32Ip}/api/channel/color`, {
-                        method: 'POST',
-                        mode: 'no-cors',
-                        headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({channel: ch, r: r, g: g, b: b})
-                    }).catch(() => {});
-                }
+                // Set LED color on specific decoder and channel (not hardcoded 1-4)
+                fetch(`http://${esp32Ip}/api/channel/color`, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({decoder: decoder, channel: channel, r: r, g: g, b: b})
+                }).catch(() => {});
                 
             } else if (keyframe.type === 'pump') {
                 const pumpId = keyframe.data.pump_id || 1;
@@ -1650,3 +1847,75 @@ function showAutoplayButton(audioElement) {
 }
 </script>
 
+<!-- Timer Show Modal -->
+<div x-show="$wire.showTimerModal" 
+     x-cloak
+     class="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
+     @click.self="$wire.set('showTimerModal', false)">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-purple-600 to-pink-600 px-6 py-4">
+            <h3 class="text-xl font-bold text-white flex items-center space-x-2">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <span>Create Timer Show</span>
+            </h3>
+            <p class="text-purple-100 text-sm mt-1">Show without audio, manual duration</p>
+        </div>
+
+        <!-- Body -->
+        <div class="p-6 space-y-4">
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Show Name *</label>
+                <input type="text" 
+                       wire:model="timerShowName" 
+                       placeholder="Timer Show Name"
+                       class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition">
+                @error('timerShowName') 
+                <span class="text-red-500 text-xs mt-1">{{ $message }}</span> 
+                @enderror
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Duration (seconds) *</label>
+                <input type="number" 
+                       wire:model="timerShowDuration" 
+                       min="10" 
+                       max="600" 
+                       step="1"
+                       class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition">
+                <p class="text-xs text-gray-500 mt-1">
+                    10 seconds to 10 minutes ({{ gmdate('i:s', $timerShowDuration) }} minutes)
+                </p>
+                @error('timerShowDuration') 
+                <span class="text-red-500 text-xs mt-1">{{ $message }}</span> 
+                @enderror
+            </div>
+
+            <div class="bg-purple-50 border border-purple-200 rounded-lg p-4">
+                <p class="text-sm text-purple-900 flex items-start space-x-2">
+                    <svg class="w-5 h-5 text-purple-600 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"></path>
+                    </svg>
+                    <span>
+                        <strong>Timer Show</strong> doesn't use audio. You manually set the duration and choreograph effects on a timeline.
+                    </span>
+                </p>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="bg-gray-50 px-6 py-4 flex space-x-3">
+            <button @click="$wire.set('showTimerModal', false)" 
+                    class="flex-1 px-4 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 font-semibold transition">
+                Cancel
+            </button>
+            <button wire:click="createTimerShow" 
+                    class="flex-1 px-4 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg hover:from-purple-700 hover:to-pink-700 font-semibold transition shadow-lg">
+                Create & Edit
+            </button>
+        </div>
+    </div>
+</div>
+</div>

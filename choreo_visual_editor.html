@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎵 Visual Choreography Editor - 11 Decoder × 16CH</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 16px;
+        }
+
+        .main-content {
+            padding: 30px;
+        }
+
+        .control-panel {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .input-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .input-group label {
+            font-weight: 600;
+            color: #555;
+        }
+
+        .input-group input {
+            padding: 10px 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            width: 150px;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .btn-save {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-clear {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-export {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .btn-all-on {
+            background: #f59e0b;
+            color: white;
+        }
+
+        .btn-all-off {
+            background: #6b7280;
+            color: white;
+        }
+
+        .decoder-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .decoder-card {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 15px;
+            border: 2px solid #e5e7eb;
+        }
+
+        .decoder-header {
+            font-weight: 700;
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .decoder-actions {
+            display: flex;
+            gap: 5px;
+        }
+
+        .decoder-actions button {
+            padding: 5px 12px;
+            font-size: 12px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .decoder-actions .btn-on {
+            background: #10b981;
+            color: white;
+        }
+
+        .decoder-actions .btn-off {
+            background: #6b7280;
+            color: white;
+        }
+
+        .channel-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+
+        .channel-btn {
+            padding: 15px 10px;
+            border: 2px solid #d1d5db;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.2s;
+            color: #6b7280;
+        }
+
+        .channel-btn:hover {
+            border-color: #667eea;
+            transform: scale(1.05);
+        }
+
+        .channel-btn.active {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            border-color: #059669;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
+        }
+
+        .timeline {
+            background: #1f2937;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 30px;
+        }
+
+        .timeline-header {
+            color: white;
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .keyframe-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .keyframe {
+            background: #374151;
+            border-radius: 8px;
+            padding: 15px;
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .keyframe-time {
+            font-size: 24px;
+            font-weight: 700;
+            color: #10b981;
+            min-width: 100px;
+        }
+
+        .keyframe-channels {
+            flex: 1;
+            margin: 0 20px;
+            font-size: 14px;
+            opacity: 0.8;
+        }
+
+        .keyframe-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .keyframe-actions button {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 12px;
+        }
+
+        .btn-delete {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-duplicate {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .empty-timeline {
+            text-align: center;
+            padding: 40px;
+            color: #9ca3af;
+            font-style: italic;
+        }
+
+        .export-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .export-modal.show {
+            display: flex;
+        }
+
+        .export-content {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            max-width: 800px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .export-content h2 {
+            margin-bottom: 20px;
+            color: #667eea;
+        }
+
+        .export-content textarea {
+            width: 100%;
+            height: 400px;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+        }
+
+        .export-actions {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .status-bar {
+            background: #f3f4f6;
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-label {
+            font-weight: 600;
+            color: #6b7280;
+        }
+
+        .status-value {
+            padding: 5px 12px;
+            background: white;
+            border-radius: 5px;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        @media (max-width: 768px) {
+            .decoder-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .control-panel {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .input-group {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .input-group input {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎵 Visual Choreography Editor</h1>
+            <p>11 Decoders × 16 Channels = 176 Total | Real-time Control + Timeline Builder</p>
+        </div>
+
+        <div class="main-content">
+            <!-- Status Bar -->
+            <div class="status-bar">
+                <div class="status-item">
+                    <span class="status-label">Active Channels:</span>
+                    <span class="status-value" id="activeCount">0</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Keyframes:</span>
+                    <span class="status-value" id="keyframeCount">0</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">ESP32:</span>
+                    <span class="status-value" id="esp32Status">Disconnected</span>
+                </div>
+            </div>
+
+            <!-- Show Control Panel -->
+            <div class="control-panel" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; margin-bottom: 20px;">
+                <div class="input-group">
+                    <label for="audioFile" style="color: white;">🎵 Audio File:</label>
+                    <input type="text" id="audioFile" value="TANAH AIRKU.mp3" placeholder="nama_lagu.mp3" style="width: 250px;">
+                </div>
+                <button class="btn" style="background: #10b981; color: white;" onclick="playShow()">▶️ PLAY SHOW</button>
+                <button class="btn" style="background: #ef4444; color: white;" onclick="stopShow()">⏹️ STOP SHOW</button>
+            </div>
+
+            <!-- Control Panel -->
+            <div class="control-panel">
+                <div class="input-group">
+                    <label for="timeStart">⏱️ Start (seconds):</label>
+                    <input type="number" id="timeStart" min="0" step="0.5" value="0" placeholder="0" style="width: 100px;">
+                </div>
+                <div class="input-group">
+                    <label for="timeEnd">⏱️ End (seconds):</label>
+                    <input type="number" id="timeEnd" min="0" step="0.5" value="0" placeholder="5" style="width: 100px;">
+                </div>
+                <button class="btn btn-save" onclick="saveKeyframe()">💾 SAVE Range</button>
+                <button class="btn btn-clear" onclick="clearAll()">🗑️ Clear All</button>
+                <button class="btn btn-all-on" onclick="allOn()">✅ ALL ON</button>
+                <button class="btn btn-all-off" onclick="allOff()">❌ ALL OFF</button>
+                <button class="btn" style="background: #ef4444; color: white;" onclick="resetESP32()">🧹 RESET ESP32</button>
+                <button class="btn btn-export" onclick="showExportModal()">📤 Export PHP</button>
+            </div>
+
+            <!-- Decoder Grid -->
+            <div class="decoder-grid" id="decoderGrid"></div>
+
+            <!-- Timeline -->
+            <div class="timeline">
+                <div class="timeline-header">
+                    <span>📋 Timeline (Keyframes)</span>
+                    <span style="font-size: 14px; opacity: 0.7;">Set channels ON → Enter start & end time → Click SAVE</span>
+                </div>
+                <div class="keyframe-list" id="keyframeList">
+                    <div class="empty-timeline">No keyframes yet. Set channels, enter time range (start-end), and click SAVE.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Export Modal -->
+    <div class="export-modal" id="exportModal">
+        <div class="export-content">
+            <h2>📤 Export PHP Generator Code</h2>
+            <p style="margin-bottom: 15px; color: #666;">Copy code di bawah, save as <code>generate_show3_custom.php</code></p>
+            <textarea id="exportCode" readonly></textarea>
+            <div class="export-actions">
+                <button class="btn btn-export" onclick="copyExportCode()">📋 Copy to Clipboard</button>
+                <button class="btn btn-clear" onclick="closeExportModal()">❌ Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const ESP32_IP = '192.168.43.51';
+        const DECODER_COUNT = 11;
+        const CHANNELS_PER_DECODER = 16;
+
+        // State
+        let channelState = Array(176).fill(false); // 176 channels total (11 × 16)
+        let keyframes = []; // {timeStart: number, timeEnd: number, channels: boolean[]}
+        let esp32Connected = false;
+        let isShowPlaying = false;
+
+        // Initialize
+        function init() {
+            createDecoderGrid();
+            updateStatus();
+            checkESP32Connection();
+        }
+
+        // Create decoder grid
+        function createDecoderGrid() {
+            const grid = document.getElementById('decoderGrid');
+            grid.innerHTML = '';
+
+            for (let decoder = 1; decoder <= DECODER_COUNT; decoder++) {
+                const channelCount = CHANNELS_PER_DECODER; // ALL decoders have 16 channels
+                const card = document.createElement('div');
+                card.className = 'decoder-card';
+
+                const header = document.createElement('div');
+                header.className = 'decoder-header';
+                header.innerHTML = `
+                    <span>Decoder ${decoder}</span>
+                    <div class="decoder-actions">
+                        <button class="btn-on" onclick="decoderAllOn(${decoder})">ALL ON</button>
+                        <button class="btn-off" onclick="decoderAllOff(${decoder})">ALL OFF</button>
+                    </div>
+                `;
+                card.appendChild(header);
+
+                const channelGrid = document.createElement('div');
+                channelGrid.className = 'channel-grid';
+
+                for (let ch = 1; ch <= channelCount; ch++) {
+                    const channelIndex = (decoder - 1) * 16 + (ch - 1);
+                    const btn = document.createElement('button');
+                    btn.className = 'channel-btn';
+                    btn.textContent = `CH ${ch}`;
+                    btn.onclick = () => toggleChannel(channelIndex);
+                    btn.id = `ch-${channelIndex}`;
+                    channelGrid.appendChild(btn);
+                }
+
+                card.appendChild(channelGrid);
+                grid.appendChild(card);
+            }
+        }
+
+        // Toggle channel
+        function toggleChannel(index) {
+            channelState[index] = !channelState[index];
+            updateChannelUI(index);
+            sendToESP32(index, channelState[index]);
+            updateStatus();
+        }
+
+        // Update channel UI
+        function updateChannelUI(index) {
+            const btn = document.getElementById(`ch-${index}`);
+            if (btn) {
+                if (channelState[index]) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            }
+        }
+
+        // Decoder all on/off
+        function decoderAllOn(decoder) {
+            const channelCount = CHANNELS_PER_DECODER; // ALL 16 channels
+            const startIndex = (decoder - 1) * 16;
+            for (let i = 0; i < channelCount; i++) {
+                const index = startIndex + i;
+                channelState[index] = true;
+                updateChannelUI(index);
+                sendToESP32(index, true);
+            }
+            updateStatus();
+        }
+
+        function decoderAllOff(decoder) {
+            const channelCount = CHANNELS_PER_DECODER; // ALL 16 channels
+            const startIndex = (decoder - 1) * 16;
+            for (let i = 0; i < channelCount; i++) {
+                const index = startIndex + i;
+                channelState[index] = false;
+                updateChannelUI(index);
+                sendToESP32(index, false);
+            }
+            updateStatus();
+        }
+
+        // All on/off
+        function allOn() {
+            for (let i = 0; i < 176; i++) {
+                channelState[i] = true;
+                updateChannelUI(i);
+            }
+            // Send to ESP32 (batch)
+            sendBatchToESP32();
+            updateStatus();
+        }
+
+        function allOff() {
+            for (let i = 0; i < 176; i++) {
+                channelState[i] = false;
+                updateChannelUI(i);
+            }
+            // Send to ESP32 (batch)
+            sendBatchToESP32();
+            updateStatus();
+        }
+
+        // Clear all
+        function clearAll() {
+            if (confirm('Clear all channels AND keyframes?')) {
+                allOff();
+                keyframes = [];
+                renderKeyframes();
+                updateStatus();
+            }
+        }
+
+        // Save keyframe
+        function saveKeyframe() {
+            const timeStart = parseFloat(document.getElementById('timeStart').value);
+            const timeEnd = parseFloat(document.getElementById('timeEnd').value);
+            
+            if (isNaN(timeStart) || timeStart < 0) {
+                alert('Invalid start time! Enter seconds (e.g., 0, 5, 10)');
+                return;
+            }
+            
+            if (isNaN(timeEnd) || timeEnd < 0) {
+                alert('Invalid end time! Enter seconds (e.g., 5, 10, 15)');
+                return;
+            }
+            
+            if (timeEnd <= timeStart) {
+                alert('End time must be greater than start time!');
+                return;
+            }
+
+            // Clone current state
+            const snapshot = [...channelState];
+
+            // Add keyframe
+            keyframes.push({ 
+                timeStart, 
+                timeEnd, 
+                channels: snapshot 
+            });
+            
+            // Sort by start time
+            keyframes.sort((a, b) => a.timeStart - b.timeStart);
+
+            renderKeyframes();
+            updateStatus();
+            
+            const activeCount = snapshot.filter(c => c).length;
+            alert(`✅ Keyframe saved: ${timeStart}s → ${timeEnd}s with ${activeCount} active channels!`);
+            
+            // Auto increment for next keyframe
+            document.getElementById('timeStart').value = timeEnd;
+            document.getElementById('timeEnd').value = timeEnd + 5;
+        }
+
+        // Render keyframes
+        function renderKeyframes() {
+            const list = document.getElementById('keyframeList');
+            if (keyframes.length === 0) {
+                list.innerHTML = '<div class="empty-timeline">No keyframes yet. Set channels, enter time range (start-end), and click SAVE.</div>';
+                return;
+            }
+
+            list.innerHTML = '';
+            keyframes.forEach((kf, index) => {
+                const activeCount = kf.channels.filter(c => c).length;
+                const duration = (kf.timeEnd - kf.timeStart).toFixed(1);
+                const kfDiv = document.createElement('div');
+                kfDiv.className = 'keyframe';
+                kfDiv.innerHTML = `
+                    <div class="keyframe-time">${kf.timeStart}s → ${kf.timeEnd}s</div>
+                    <div class="keyframe-channels">${activeCount} channels × ${duration}s duration</div>
+                    <div class="keyframe-actions">
+                        <button class="btn-duplicate" onclick="loadKeyframe(${index})">📥 Load</button>
+                        <button class="btn-delete" onclick="deleteKeyframe(${index})">🗑️ Delete</button>
+                    </div>
+                `;
+                list.appendChild(kfDiv);
+            });
+        }
+
+        // Load keyframe (restore state)
+        function loadKeyframe(index) {
+            const kf = keyframes[index];
+            channelState = [...kf.channels];
+            for (let i = 0; i < 176; i++) {
+                updateChannelUI(i);
+            }
+            document.getElementById('timeStart').value = kf.timeStart;
+            document.getElementById('timeEnd').value = kf.timeEnd;
+            updateStatus();
+            sendBatchToESP32(); // Apply to ESP32
+        }
+
+        // Delete keyframe
+        function deleteKeyframe(index) {
+            if (confirm(`Delete keyframe ${keyframes[index].timeStart}s → ${keyframes[index].timeEnd}s?`)) {
+                keyframes.splice(index, 1);
+                renderKeyframes();
+                updateStatus();
+            }
+        }
+
+        // Update status
+        function updateStatus() {
+            const activeCount = channelState.filter(c => c).length;
+            document.getElementById('activeCount').textContent = activeCount;
+            document.getElementById('keyframeCount').textContent = keyframes.length;
+        }
+
+        // Check ESP32 connection
+        async function checkESP32Connection() {
+            try {
+                const response = await fetch(`http://${ESP32_IP}/status`, {
+                    method: 'GET',
+                    mode: 'no-cors'
+                });
+                esp32Connected = true;
+                document.getElementById('esp32Status').textContent = '🟢 Connected';
+                document.getElementById('esp32Status').style.color = '#10b981';
+            } catch (err) {
+                esp32Connected = false;
+                document.getElementById('esp32Status').textContent = '🔴 Offline';
+                document.getElementById('esp32Status').style.color = '#ef4444';
+            }
+        }
+
+        // Send to ESP32 (single channel)
+        async function sendToESP32(channelIndex, state) {
+            if (!esp32Connected) return;
+            
+            const dmxAddress = channelIndex + 1;
+            const value = state ? 255 : 0;
+
+            try {
+                await fetch(`http://${ESP32_IP}/dmx?addr=${dmxAddress}&val=${value}`, {
+                    method: 'GET',
+                    mode: 'no-cors'
+                });
+            } catch (err) {
+                console.error('ESP32 send error:', err);
+            }
+        }
+
+        // Send batch to ESP32
+        async function sendBatchToESP32() {
+            // For now, send individual commands
+            // TODO: Implement batch endpoint on ESP32
+            for (let i = 0; i < 176; i++) {
+                await sendToESP32(i, channelState[i]);
+            }
+        }
+
+        // Reset ESP32 (clear all DMX channels on ESP32)
+        async function resetESP32() {
+            if (!confirm('⚠️ This will CLEAR ALL DMX data on ESP32 and turn OFF all decoders. Continue?')) {
+                return;
+            }
+            
+            try {
+                await fetch(`http://${ESP32_IP}/clearall`, {
+                    method: 'GET',
+                    mode: 'no-cors'
+                });
+                
+                // Also clear local state
+                for (let i = 0; i < 176; i++) {
+                    channelState[i] = false;
+                    updateChannelUI(i);
+                }
+                
+                updateStatus();
+                alert('✅ ESP32 Reset Complete! All channels cleared.');
+            } catch (err) {
+                console.error('ESP32 reset error:', err);
+                alert('❌ Failed to reset ESP32. Check connection.');
+            }
+        }
+
+        // Export modal
+        function showExportModal() {
+            if (keyframes.length === 0) {
+                alert('No keyframes to export! Add some keyframes first.');
+                return;
+            }
+
+            const code = generatePHPCode();
+            document.getElementById('exportCode').value = code;
+            document.getElementById('exportModal').classList.add('show');
+        }
+
+        function closeExportModal() {
+            document.getElementById('exportModal').classList.remove('show');
+        }
+
+        function copyExportCode() {
+            const textarea = document.getElementById('exportCode');
+            textarea.select();
+            document.execCommand('copy');
+            alert('✅ Code copied to clipboard!');
+        }
+
+        // Play show
+        async function playShow() {
+            if (keyframes.length === 0) {
+                alert('No keyframes to play! Add some keyframes first.');
+                return;
+            }
+            
+            if (isShowPlaying) {
+                alert('Show is already playing!');
+                return;
+            }
+            
+            isShowPlaying = true;
+            alert('▶️ Show started! Watch your pompa!');
+            
+            // Sort keyframes by start time
+            keyframes.sort((a, b) => a.timeStart - b.timeStart);
+            
+            // Play each keyframe
+            for (let kf of keyframes) {
+                if (!isShowPlaying) break; // Stop if user clicked stop
+                
+                const duration = (kf.timeEnd - kf.timeStart) * 1000; // Convert to ms
+                
+                console.log(`Playing keyframe: ${kf.timeStart}s → ${kf.timeEnd}s`);
+                
+                // Apply channels
+                for (let i = 0; i < 176; i++) {
+                    channelState[i] = kf.channels[i];
+                    updateChannelUI(i);
+                    await sendToESP32(i, kf.channels[i]);
+                }
+                
+                // Wait for duration
+                await new Promise(resolve => setTimeout(resolve, duration));
+            }
+            
+            // Show complete
+            isShowPlaying = false;
+            alert('🎉 Show complete!');
+            allOff(); // Turn off all
+        }
+        
+        // Stop show
+        function stopShow() {
+            if (!isShowPlaying) {
+                alert('No show is playing!');
+                return;
+            }
+            
+            isShowPlaying = false;
+            allOff();
+            alert('⏹️ Show stopped!');
+        }
+        
+        // Generate PHP code
+        function generatePHPCode() {
+            const lastKeyframe = keyframes[keyframes.length - 1];
+            const duration = Math.ceil(lastKeyframe.timeEnd);
+            const audioFile = document.getElementById('audioFile').value || 'show.mp3';
+
+            let php = `<?php
+/*
+ * Auto-generated from Visual Choreography Editor
+ * Generated: ${new Date().toLocaleString()}
+ * Audio: ${audioFile}
+ * Duration: ${duration} seconds
+ * Keyframes: ${keyframes.length}
+ */
+
+// Output file
+$outputFile = __DIR__ . '/standalone_11DECODER_16CH/show3_data.h';
+
+// Decoder channel mapping
+$decoderMap = [];
+for ($d = 1; $d <= 10; $d++) {
+    $start = ($d - 1) * 16;
+    $decoderMap[$d] = range($start, $start + 15);
+}
+$decoderMap[11] = range(160, 166); // Only 7 channels
+
+// Initialize timeline
+$steps = [];
+
+// Helper: Add step
+function addStep($time, $channels) {
+    global $steps;
+    $step = array_fill(0, 176, 0);
+    foreach ($channels as $ch) {
+        if ($ch < 176) {
+            $step[$ch] = 255;
+        }
+    }
+    $steps[] = ['time' => $time, 'channels' => $step];
+}
+
+echo "🎵 Generating Custom Choreography\\n";
+echo "Audio: ${audioFile}\\n";
+echo "Duration: ${duration} seconds\\n";
+echo "Keyframes: ${keyframes.length}\\n\\n";
+
+`;
+
+            // Add keyframes with start and end
+            keyframes.forEach((kf, index) => {
+                const activeChannels = [];
+                kf.channels.forEach((state, ch) => {
+                    if (state) activeChannels.push(ch);
+                });
+
+                const durationSec = (kf.timeEnd - kf.timeStart).toFixed(1);
+
+                php += `// Keyframe ${index + 1}: ${kf.timeStart}s → ${kf.timeEnd}s (${activeChannels.length} channels, ${durationSec}s)\n`;
+                php += `addStep(${Math.round(kf.timeStart * 1000)}, [${activeChannels.join(', ')}]);\n`;
+                php += `addStep(${Math.round(kf.timeEnd * 1000)}, []); // Turn OFF\n\n`;
+            });
+
+            php += `
+// Sort by time
+usort($steps, function($a, $b) {
+    return $a['time'] <=> $b['time'];
+});
+
+// Generate C++ header file
+echo "\\n📝 Writing to: $outputFile\\n";
+
+$output = "// Auto-generated from Visual Choreography Editor\\n";
+$output .= "// Audio: ${audioFile}\\n";
+$output .= "// Duration: ${duration} seconds\\n";
+$output .= "// Keyframes: ${keyframes.length}\\n\\n";
+
+$output .= "const int show3StepCount = " . count($steps) . ";\\n\\n";
+
+$output .= "const ShowStep show3Steps[] PROGMEM = {\\n";
+foreach ($steps as $i => $step) {
+    $time = $step['time'];
+    $channels = $step['channels'];
+    
+    $output .= "  {" . $time . ", {";
+    for ($ch = 0; $ch < 176; $ch++) {
+        $output .= $channels[$ch];
+        if ($ch < 175) $output .= ",";
+    }
+    $output .= "}}";
+    if ($i < count($steps) - 1) $output .= ",";
+    $output .= "\\n";
+}
+$output .= "};\\n";
+
+file_put_contents($outputFile, $output);
+
+$fileSize = filesize($outputFile);
+echo "✅ Done! Generated " . count($steps) . " steps\\n";
+echo "📊 File size: " . number_format($fileSize) . " bytes (" . round($fileSize/1024, 1) . " KB)\\n";
+echo "⏱️  Duration: ${duration} seconds\\n\\n";
+
+echo "🚀 NEXT: Update firmware to include Show 3!\\n";
+?>`;
+
+            return php;
+        }
+
+        // Initialize on load
+        window.onload = init;
+
+        // Refresh ESP32 connection every 5 seconds
+        setInterval(checkESP32Connection, 5000);
+    </script>
+</body>
+</html>

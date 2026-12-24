@@ -88,16 +88,26 @@ class PlayShowJob implements ShouldQueue
                     $red = $keyframe->data['red'] ?? 0;
                     $green = $keyframe->data['green'] ?? 0;
                     $blue = $keyframe->data['blue'] ?? 0;
+                    $decoder = $keyframe->decoder_id ?? 1;  // NEW: Get decoder from keyframe
+                    $channel = $keyframe->channel_id ?? 1;  // NEW: Get channel from keyframe
 
-                    Log::info("Setting LED color RGB({$red}, {$green}, {$blue}) at {$timestamp}ms");
+                    Log::info("Setting LED color RGB({$red}, {$green}, {$blue}) at {$timestamp}ms (Decoder: {$decoder}, Channel: {$channel})");
 
                     // Stop any running effect first
                     $esp32Service->stopEffect();
 
-                    // Set LED color on all channels
-                    for ($channel = 1; $channel <= 4; $channel++) {
-                        $esp32Service->setColor($red, $green, $blue, $channel);
-                    }
+                    // Set LED color on specified decoder and channel
+                    $esp32Service->setColor($red, $green, $blue, $decoder, $channel);
+
+                } elseif ($keyframe->type === 'effect_off') {
+                    // NEW: Turn off specific channel after effect duration
+                    $decoder = $keyframe->decoder_id ?? 1;
+                    $channel = $keyframe->channel_id ?? 1;
+
+                    Log::info("Turning OFF channel at {$timestamp}ms (Decoder: {$decoder}, Channel: {$channel})");
+
+                    // Turn off by setting color to black (0,0,0)
+                    $esp32Service->setColor(0, 0, 0, $decoder, $channel);
 
                 } elseif ($keyframe->type === 'pump') {
                     $pumpId = $keyframe->data['pump_id'] ?? 1;

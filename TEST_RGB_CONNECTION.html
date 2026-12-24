@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Test RGB ESP32 Connection</title>
+    <style>
+        body {
+            font-family: Arial;
+            text-align: center;
+            margin: 50px;
+            background: #1a1a1a;
+            color: #fff;
+        }
+        .test-box {
+            background: #2c3e50;
+            padding: 30px;
+            border-radius: 10px;
+            margin: 20px auto;
+            max-width: 600px;
+        }
+        button {
+            padding: 15px 30px;
+            margin: 10px;
+            font-size: 16px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            color: white;
+        }
+        .btn-test { background: #3498db; }
+        .btn-start { background: #27ae60; }
+        .btn-stop { background: #e74c3c; }
+        #result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        .success { background: #27ae60; }
+        .error { background: #e74c3c; }
+        .info { background: #3498db; }
+    </style>
+</head>
+<body>
+    <h1>🎨 Test RGB ESP32 Connection</h1>
+    
+    <div class="test-box">
+        <h2>Connection Test</h2>
+        <p>Click button to test ESP32 connection:</p>
+        
+        <button class="btn-test" onclick="testIP('192.168.43.53')">Test IP: 192.168.43.53</button>
+        <button class="btn-test" onclick="testHostname('rgb.local')">Test Hostname: rgb.local</button>
+        
+        <div id="result"></div>
+    </div>
+    
+    <div class="test-box">
+        <h2>Control RGB Show</h2>
+        <button class="btn-start" onclick="startShow()">▶️ START</button>
+        <button class="btn-stop" onclick="stopShow()">⏹️ STOP</button>
+        <button class="btn-test" onclick="getStatus()">📊 STATUS</button>
+        
+        <div id="status"></div>
+    </div>
+    
+    <div class="test-box">
+        <h2>Troubleshooting</h2>
+        <ul style="text-align: left;">
+            <li><strong>Check Serial Monitor</strong>: Verify IP address printed on ESP32</li>
+            <li><strong>Same WiFi?</strong>: Ensure PC/laptop connected to "zakkal" WiFi</li>
+            <li><strong>Try hostname</strong>: http://rgb.local/ (may work better)</li>
+            <li><strong>Check router</strong>: Some routers block device-to-device communication</li>
+            <li><strong>Firewall</strong>: Windows firewall might be blocking</li>
+        </ul>
+    </div>
+
+    <script>
+        const ipBase = 'http://192.168.43.53';
+        const hostnameBase = 'http://rgb.local';
+        let currentBase = ipBase;
+        
+        function showResult(msg, type) {
+            const div = document.getElementById('result');
+            div.innerHTML = msg;
+            div.className = type;
+        }
+        
+        function showStatus(msg, type) {
+            const div = document.getElementById('status');
+            div.innerHTML = msg;
+            div.className = type;
+        }
+        
+        async function testIP(ip) {
+            showResult('Testing connection to ' + ip + '...', 'info');
+            try {
+                const response = await fetch('http://' + ip + '/status', {
+                    method: 'GET',
+                    mode: 'cors',
+                    timeout: 5000
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    showResult('✅ SUCCESS! ESP32 is reachable at ' + ip + '<br>' + 
+                              'Status: ' + (data.playing ? 'Playing' : 'Stopped'), 'success');
+                    currentBase = 'http://' + ip;
+                } else {
+                    showResult('❌ ESP32 responded but with error (HTTP ' + response.status + ')', 'error');
+                }
+            } catch (error) {
+                showResult('❌ FAILED: Cannot connect to ' + ip + '<br>' + 
+                          'Error: ' + error.message + '<br>' +
+                          'Check: WiFi, Firewall, IP address', 'error');
+            }
+        }
+        
+        async function testHostname(hostname) {
+            showResult('Testing connection to ' + hostname + '...', 'info');
+            try {
+                const response = await fetch('http://' + hostname + '/status', {
+                    method: 'GET',
+                    mode: 'cors',
+                    timeout: 5000
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    showResult('✅ SUCCESS! ESP32 is reachable at ' + hostname + '<br>' + 
+                              'Status: ' + (data.playing ? 'Playing' : 'Stopped'), 'success');
+                    currentBase = 'http://' + hostname;
+                } else {
+                    showResult('❌ ESP32 responded but with error (HTTP ' + response.status + ')', 'error');
+                }
+            } catch (error) {
+                showResult('❌ FAILED: Cannot connect to ' + hostname + '<br>' + 
+                          'Error: ' + error.message + '<br>' +
+                          'mDNS might not be working. Try IP address instead.', 'error');
+            }
+        }
+        
+        async function startShow() {
+            showStatus('Starting RGB show...', 'info');
+            try {
+                const response = await fetch(currentBase + '/start');
+                if (response.ok) {
+                    showStatus('✅ RGB show STARTED! Colors will change every 3 seconds.', 'success');
+                } else {
+                    showStatus('❌ Failed to start show', 'error');
+                }
+            } catch (error) {
+                showStatus('❌ Connection error: ' + error.message, 'error');
+            }
+        }
+        
+        async function stopShow() {
+            showStatus('Stopping RGB show...', 'info');
+            try {
+                const response = await fetch(currentBase + '/stop');
+                if (response.ok) {
+                    showStatus('⏹️ RGB show STOPPED', 'success');
+                } else {
+                    showStatus('❌ Failed to stop show', 'error');
+                }
+            } catch (error) {
+                showStatus('❌ Connection error: ' + error.message, 'error');
+            }
+        }
+        
+        async function getStatus() {
+            showStatus('Getting status...', 'info');
+            try {
+                const response = await fetch(currentBase + '/status');
+                if (response.ok) {
+                    const data = await response.json();
+                    showStatus(
+                        '📊 Status:<br>' +
+                        'Playing: ' + (data.playing ? '▶️ YES' : '⏹️ NO') + '<br>' +
+                        'Elapsed: ' + data.elapsed + 's<br>' +
+                        'Current Step: ' + data.currentStep + '/' + data.totalSteps,
+                        'success'
+                    );
+                } else {
+                    showStatus('❌ Failed to get status', 'error');
+                }
+            } catch (error) {
+                showStatus('❌ Connection error: ' + error.message, 'error');
+            }
+        }
+    </script>
+</body>
+</html>

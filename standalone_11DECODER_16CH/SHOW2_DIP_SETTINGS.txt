@@ -1,0 +1,124 @@
+================================================================================
+SHOW 2 - DIP SWITCH SETTINGS
+================================================================================
+Hardware: 11 Decoders x 16 Channels (Decoder 11 = 7 channels only)
+Duration: 3:02 (182 detik)
+
+================================================================================
+DIP SWITCH CONFIGURATION
+================================================================================
+
+Decoder 1 - Address 1 (DMX Ch 1-16)
+  DIP: 1=ON, sisanya OFF
+  [ON OFF OFF OFF OFF OFF OFF OFF OFF]
+  Used in: 00:02-00:13 (LONCAT), 00:18-00:21 (LONCAT), 00:28-00:43 (LONCAT),
+           00:53-01:00 (LONCAT), 01:00-01:10 (RUNNING), 01:25-01:35 (BLINK),
+           03:00-03:02 (FINALE)
+
+Decoder 2 - Address 17 (DMX Ch 17-32)
+  DIP: 1=ON, 5=ON, sisanya OFF
+  [ON OFF OFF OFF ON OFF OFF OFF OFF]
+  Used in: 00:02-00:13 (LONCAT), 00:18-00:21 (LONCAT), 00:28-00:43 (LONCAT),
+           00:53-01:00 (LONCAT), 01:00-01:10 (RUNNING), 01:25-01:35 (BLINK),
+           03:00-03:02 (FINALE)
+
+Decoder 3 - Address 33 (DMX Ch 33-48)
+  DIP: 1=ON, 6=ON, sisanya OFF
+  [ON OFF OFF OFF OFF ON OFF OFF OFF]
+  Used in: 00:02-00:13 (LONCAT), 00:18-00:21 (LONCAT), 00:28-00:43 (LONCAT),
+           01:00-01:10 (RUNNING), 01:25-01:35 (BLINK), 03:00-03:02 (FINALE)
+
+Decoder 4 - Address 49 (DMX Ch 49-64)
+  DIP: 1=ON, 5=ON, 6=ON, sisanya OFF
+  [ON OFF OFF OFF ON ON OFF OFF OFF]
+  Used in: 00:02-00:13 (LONCAT), 00:22-00:27 (RUNNING CONTINUOUS),
+           01:00-01:10 (RUNNING), 03:00-03:02 (FINALE)
+
+Decoder 5 - Address 65 (DMX Ch 65-80)
+  DIP: 1=ON, 7=ON, sisanya OFF
+  [ON OFF OFF OFF OFF OFF ON OFF OFF]
+  Used in: 03:00-03:02 (FINALE only!)
+
+Decoder 6 - Address 81 (DMX Ch 81-96)
+  DIP: 1=ON, 5=ON, 7=ON, sisanya OFF
+  [ON OFF OFF OFF ON OFF ON OFF OFF]
+  Used in: 00:02-00:13 (LONCAT), 00:22-00:27 (RUNNING CONTINUOUS),
+           01:00-01:10 (RUNNING), 03:00-03:02 (FINALE)
+
+Decoder 7 - Address 97 (DMX Ch 97-112)
+  DIP: 1=ON, 6=ON, 7=ON, sisanya OFF
+  [ON OFF OFF OFF OFF ON ON OFF OFF]
+  Used in: 00:02-00:13 (LONCAT), 00:22-00:27 (RUNNING CONTINUOUS),
+           01:00-01:10 (RUNNING), 03:00-03:02 (FINALE)
+
+Decoder 8 - Address 113 (DMX Ch 113-128)
+  DIP: 1=ON, 5=ON, 6=ON, 7=ON, sisanya OFF
+  [ON OFF OFF OFF ON ON ON OFF OFF]
+  Used in: 00:02-00:13 (LONCAT), 00:18-00:21 (LONCAT), 00:22-00:27 (Ch 16 link),
+           00:28-00:43 (LONCAT), 00:53-01:00 (Ch 16 static), 01:00-01:10 (RUNNING),
+           01:25-01:35 (BLINK), 03:00-03:02 (FINALE)
+
+Decoder 9 - Address 129 (DMX Ch 129-144)
+  DIP: 1=ON, 8=ON, sisanya OFF
+  [ON OFF OFF OFF OFF OFF OFF ON OFF]
+  Used in: 00:14-00:17 (LONCAT SPECIAL), 00:18-00:21 (FADE),
+           00:28-00:43 (Ch 1,2,9 static), 01:10-01:25 (Ch 1,7,9 static),
+           03:00-03:02 (FINALE)
+
+Decoder 10 - Address 145 (DMX Ch 145-160)
+  DIP: 1=ON, 5=ON, 8=ON, sisanya OFF
+  [ON OFF OFF OFF ON OFF OFF ON OFF]
+  Special Rules: Ch 15,16 OFF di banyak section
+  Used in: 00:02-00:13 (Ch 1-14 LONCAT), 00:18-00:21 (Ch 2-14 LONCAT),
+           00:28-00:43 (Ch 1,15,16 static), 00:53-01:00 (Ch 15,16,1,2 static),
+           01:00-01:10 (Ch 1-14 RUNNING), 01:10-01:25 (Ch 15,16,1 static),
+           01:25-01:35 (Ch 2-14 BLINK), 03:00-03:02 (Ch 2-14 FINALE)
+
+Decoder 11 - Address 161 (DMX Ch 161-167) - 7 CHANNELS ONLY!
+  DIP: 1=ON, 6=ON, 8=ON, sisanya OFF
+  [ON OFF OFF OFF OFF ON OFF ON OFF]
+  CATATAN: Decoder ini hanya punya 7 channel fisik!
+  Used in: 00:14-00:17 (Ch 4 LONCAT), 00:18-00:21 (Ch 3,4,14 fade),
+           00:22-00:27 (Ch 14 → Dec 8 Ch 16 link), 00:28-00:43 (Ch 1,2,3,6,7,12,13),
+           00:53-01:00 (Ch 14,15,16,1,2,4,5,6,7 static), 01:00-01:10 (RUNNING),
+           01:10-01:25 (Ch 1,2,3,4,5,6,7 static), 03:00-03:02 (FINALE)
+
+================================================================================
+DECODER USAGE SUMMARY
+================================================================================
+
+Paling Aktif:
+- Dec 1, 2, 3, 8: Hampir semua section (LONCAT + RUNNING + FINALE)
+- Dec 4, 6, 7: Running + LONCAT sections
+
+Sedang:
+- Dec 9, 10, 11: Specific channels + accent patterns
+
+Paling Jarang:
+- Dec 5: FINALE aja (2 detik)!
+
+================================================================================
+SPECIAL NOTES
+================================================================================
+
+1. Decoder 10 Rules:
+   - Ch 15,16 OFF di: LONCAT sections, RUNNING, BLINK
+   - Ch 15,16 ON di: Static mix sections, FINALE
+   - Ch 1 special behavior berbeda per section
+
+2. Decoder 11:
+   - Hanya 7 channel fisik (Ch 1-7)
+   - Ch 8-16 tidak ada!
+   - Ch 14 linked ke Dec 8 Ch 16 (00:22-00:27)
+
+3. Decoder 8 Ch 16:
+   - Linked ke Dec 11 Ch 14
+   - Jika Dec 11 Ch 14 ON → Dec 8 Ch 16 ON
+
+4. Running Pattern (00:22-00:27):
+   - Mode: CONTINUOUS ACCUMULATIVE
+   - Channel GA PERNAH MATI
+   - Bolak-balik: 4→7→6, lalu 6→7→4
+   - Speed: 0.04s per channel
+
+================================================================================

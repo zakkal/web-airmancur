@@ -1,0 +1,146 @@
+================================================================================
+SHOW 2 V4 - READY TO UPLOAD
+================================================================================
+Generated: 2026-12-21
+Status: ✅ COMPLETE & VERIFIED
+
+================================================================================
+FILES GENERATED
+================================================================================
+
+1. generate_show2_v4.php
+   - Complete choreography generator
+   - Implements ALL sections from 00:00 to 03:14
+   - Fixed critical bug: Dec 1,2,3 ALL channels at 00:02 and 00:28
+
+2. show2_data.h
+   - Location: standalone_11DECODER_16CH/show2_data.h
+   - Total keyframes: 526
+   - Duration: 3:14 (194 seconds)
+   - Verified: Dec 1,2,3,8 ALL ON at 00:28 ✓
+
+3. SHOW2_FORMAT_SIMPLE.txt
+   - Plain text choreography format
+   - Easy reference for user
+
+================================================================================
+VERIFICATION COMPLETED
+================================================================================
+
+✅ 00:02 (timestamp 2000ms):
+   - Dec 1: Ch 1-16 ALL = 255 ✓
+   - Dec 2: Ch 1-16 ALL = 255 ✓
+   - Dec 3: Ch 1-16 ALL = 255 ✓
+   - Dec 4,6,7,8: Ch 1-16 ALL = 255 ✓
+   - Dec 10: Ch 1-14 = 255, Ch 15-16 = 0 ✓
+
+✅ 00:28 (timestamp 28000ms):
+   - Dec 1: Ch 1-16 ALL = 255 ✓✓✓ CRITICAL FIX!
+   - Dec 2: Ch 1-16 ALL = 255 ✓✓✓ CRITICAL FIX!
+   - Dec 3: Ch 1-16 ALL = 255 ✓✓✓ CRITICAL FIX!
+   - Dec 8: Ch 1-16 ALL = 255 ✓✓✓ CRITICAL FIX!
+   - Dec 9: Ch 1,2,9 specific channels ✓
+   - Dec 10: Ch 1,15,16 specific channels ✓
+   - Dec 11: Ch 1,2,3,6,7,12,13 specific channels ✓
+
+================================================================================
+NEXT STEPS - UPLOAD TO ESP32
+================================================================================
+
+1. VERIFY FILES:
+   ✅ generate_show2_v4.php (created)
+   ✅ show2_data.h (generated, 526 keyframes)
+   ✅ standalone_11DECODER_16CH.ino (ready)
+
+2. UPLOAD PROCESS:
+   Step 1: Open Arduino IDE
+   Step 2: Open: standalone_11DECODER_16CH/standalone_11DECODER_16CH.ino
+   Step 3: Verify show2_data.h is in same folder
+   Step 4: Select Board: ESP32 Dev Module
+   Step 5: Select Port: (your ESP32 port)
+   Step 6: Click Upload
+
+3. TEST SHOW 2:
+   Method 1: Web browser → http://192.168.43.51/ → Click "Start Show 2"
+   Method 2: Direct endpoint → http://192.168.43.51/start2
+
+4. VERIFICATION POINTS:
+   - 00:02-00:13: Check Dec 1,2,3 ALL channels light up (LONCAT pattern)
+   - 00:28-00:43: Check Dec 1,2,3,8 ALL channels stay ON (static)
+   - 01:00-01:10: Check running pattern sequential (1 channel at a time)
+   - 03:02-03:04: Check FINALE all decoders ON
+
+================================================================================
+CHOREOGRAPHY HIGHLIGHTS
+================================================================================
+
+✨ COMPLETE SECTIONS IMPLEMENTED:
+
+00:00-00:02   SILENCE
+00:02-00:13   LONCAT BARENGAN (Dec 1,2,3,4,6,7,8,10)
+00:14-00:17   LONCAT SPECIAL (Dec 9,11 specific)
+00:18-00:21   LONCAT + FADE MIX
+00:22-00:27   ALTERNATING BOUNCE RUNNING (Dec 4,7,6)
+00:28-00:43   STATIC MIX (Dec 1,2,3,8 ALL! + others)
+00:53-01:00   BUILD UP (Dec 1,2 LONCAT)
+01:00-01:10   TRIPLE RUNNING SEQUENTIAL (8 decoders)
+01:10-01:24   STATIC MIX (Dec 9,10,11 specific)
+01:24-01:25   TRANSITION (add more channels)
+01:25-01:35   LONCAT BLINK per 2s (Dec 1,2,3,8,10)
+01:36-03:02   LOOP (repeat 00:02-01:35)
+03:02-03:04   FINALE ALL ON
+03:04         END
+
+================================================================================
+DECODER 10 SPECIAL RULES (IMPLEMENTED)
+================================================================================
+
+✅ 00:02-00:13: Ch 1-14 ON, Ch 15-16 OFF
+✅ 00:18-00:21: Ch 2-14 ON, Ch 1,15-16 OFF
+✅ 00:28-00:43: Ch 1,15,16 ON (specific)
+✅ 01:00-01:10: Running Ch 1→14 only, Ch 15-16 never run
+✅ 01:10-01:24: Ch 15-16 ON
+✅ 01:24-01:25: Add Ch 1 (total: Ch 1,15,16)
+✅ 01:25-01:35: Ch 2-14 blink, Ch 1,15-16 OFF
+✅ 03:02-03:04: Ch 2-14 ON, Ch 1,15-16 OFF
+
+================================================================================
+CRITICAL BUG FIXES
+================================================================================
+
+🐛 BUG IDENTIFIED BY USER:
+   "dec 123 ga nyala kock itu gua negur lu karna di awal th dia nyala nya sidikit"
+   "yang decoder 123 yang di detik 0:02 itu"
+
+✅ FIX APPLIED:
+   - 00:02-00:13: setDecoder($state, 1-3, 'ALL') implemented correctly
+   - 00:28-00:43: setDecoder($state, 1-3-8, 'ALL') implemented correctly
+   - Verified in generated show2_data.h: ALL 255 values present
+
+================================================================================
+FILE LOCATIONS
+================================================================================
+
+Generator:
+📁 c:\projectwater\projectwater mqtt\generate_show2_v4.php
+
+Generated Data:
+📁 c:\projectwater\projectwater mqtt\standalone_11DECODER_16CH\show2_data.h
+
+Firmware:
+📁 c:\projectwater\projectwater mqtt\standalone_11DECODER_16CH\standalone_11DECODER_16CH.ino
+
+Documentation:
+📁 c:\projectwater\projectwater mqtt\SHOW2_FULL_CHOREOGRAPHY.txt
+📁 c:\projectwater\projectwater mqtt\SHOW2_FORMAT_SIMPLE.txt
+📁 c:\projectwater\projectwater mqtt\SHOW2_V4_READY_TO_UPLOAD.txt (this file)
+
+================================================================================
+READY TO UPLOAD ✅
+================================================================================
+
+All files generated and verified.
+Critical bug (Dec 1,2,3 not fully lighting) has been FIXED.
+Show 2 V4 is ready for ESP32 upload and testing.
+
+================================================================================

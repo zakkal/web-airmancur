@@ -1,0 +1,289 @@
+/*
+ * ========================================
+ * TEST DFPLAYER MINI - Simple Test
+ * ========================================
+ * 
+ * Hardware:
+ * - ESP32
+ * - DFPlayer Mini
+ * - MicroSD Card (FAT32, with 001.mp3, 002.mp3, etc.)
+ * - Earphone/speaker (connect to DFPlayer DAC_L/DAC_R)
+ * 
+ * Wiring:
+ * - DFPlayer VCC → ESP32 VIN (5V)
+ * - DFPlayer GND → ESP32 GND
+ * - DFPlayer RX  → ESP32 GPIO 18 (TX)
+ * - DFPlayer TX  → ESP32 GPIO 19 (RX)
+ * 
+ * Serial Commands:
+ * - Type "1" → Play track 1 (001.mp3)
+ * - Type "2" → Play track 2 (002.mp3)
+ * - Type "3" → Play track 3 (003.mp3)
+ * - Type "4" → Play track 4 (004.mp3)
+ * - Type "s" → Stop
+ * - Type "+" → Volume up
+ * - Type "-" → Volume down
+ * 
+ * Version: 1.0.0
+ * Date: 2026
+ */
+
+#include <DFRobotDFPlayerMini.h>
+
+// ===== PIN CONFIGURATION =====
+// Try alternative pins if GPIO 18/19 not working:
+#define DFPLAYER_RX_PIN 16  // DFPlayer TX → ESP32 GPIO 16 (RX)
+#define DFPLAYER_TX_PIN 17  // DFPlayer RX → ESP32 GPIO 17 (TX)
+
+// Original pins (if above doesn't work, change back):
+// #define DFPLAYER_RX_PIN 19
+// #define DFPLAYER_TX_PIN 18
+
+// ===== SERIAL PORTS =====
+HardwareSerial DFPlayerSerial(1);  // Use Serial1 (GPIO 18/19)
+
+// ===== DFPLAYER =====
+DFRobotDFPlayerMini dfPlayer;
+
+// ===== VARIABLES =====
+int currentVolume = 20;  // 0-30
+
+// ===== SETUP =====
+void setup() {
+  Serial.begin(115200);
+  delay(1000);
+  
+  Serial.println("\n========================================");
+  Serial.println("TEST DFPLAYER MINI");
+  Serial.println("========================================");
+  Serial.println("Hardware: ESP32 + DFPlayer Mini + MicroSD");
+  Serial.println();
+  
+  // Initialize DFPlayer Serial
+  DFPlayerSerial.begin(9600, SERIAL_8N1, DFPLAYER_RX_PIN, DFPLAYER_TX_PIN);
+  delay(1000);
+  
+  Serial.println("Initializing DFPlayer...");
+  Serial.println("Please wait...");
+  
+  if (!dfPlayer.begin(DFPlayerSerial)) {
+    Serial.println();
+    Serial.println("========================================");
+    Serial.println("✗ DFPlayer FAILED!");
+    Serial.println("========================================");
+    Serial.println();
+    Serial.println("Troubleshooting:");
+    Serial.println("1. Check wiring:");
+    Serial.println("   - DFPlayer VCC → ESP32 VIN (5V)");
+    Serial.println("   - DFPlayer GND → ESP32 GND");
+    Serial.println("   - DFPlayer RX  → ESP32 GPIO 18 (CROSSED!)");
+    Serial.println("   - DFPlayer TX  → ESP32 GPIO 19 (CROSSED!)");
+    Serial.println();
+    Serial.println("2. Check SD card:");
+    Serial.println("   - Inserted? (metal contacts UP)");
+    Serial.println("   - Formatted as FAT32?");
+    Serial.println("   - Has MP3 files? (001.mp3, 002.mp3, etc.)");
+    Serial.println();
+    Serial.println("3. Check DFPlayer LED:");
+    Serial.println("   - Should blink when reading SD card");
+    Serial.println();
+    Serial.println("========================================");
+    
+    while (true) {
+      delay(1000);
+    }
+  }
+  
+  Serial.println();
+  Serial.println("========================================");
+  Serial.println("✓ DFPlayer READY!");
+  Serial.println("========================================");
+  Serial.println();
+  
+  // Set volume
+  dfPlayer.volume(currentVolume);
+  Serial.printf("Volume: %d/30\n", currentVolume);
+  
+  // Set EQ
+  dfPlayer.EQ(0);  // 0=Normal, 1=Pop, 2=Rock, 3=Jazz, 4=Classic, 5=Bass
+  Serial.println("EQ: Normal");
+  
+  // Get file count
+  delay(200);
+  int fileCount = dfPlayer.readFileCounts();
+  Serial.printf("MP3 files found: %d\n", fileCount);
+  
+  if (fileCount == 0) {
+    Serial.println();
+    Serial.println("⚠️  WARNING: No MP3 files found!");
+    Serial.println("   Please add 001.mp3, 002.mp3, etc. to SD card");
+  }
+  
+  Serial.println();
+  Serial.println("========================================");
+  Serial.println("COMMANDS:");
+  Serial.println("========================================");
+  Serial.println("1 = Play track 1 (001.mp3)");
+  Serial.println("2 = Play track 2 (002.mp3)");
+  Serial.println("3 = Play track 3 (003.mp3)");
+  Serial.println("4 = Play track 4 (004.mp3)");
+  Serial.println("s = Stop");
+  Serial.println("p = Pause/Resume");
+  Serial.println("+ = Volume up");
+  Serial.println("- = Volume down");
+  Serial.println("i = Info (file count, volume)");
+  Serial.println("========================================");
+  Serial.println();
+  Serial.println("Ready! Type command and press Enter.");
+  Serial.println();
+}
+
+// ===== MAIN LOOP =====
+void loop() {
+  // Check for serial commands
+  if (Serial.available()) {
+    char cmd = Serial.read();
+    
+    // Clear remaining characters
+    while (Serial.available()) {
+      Serial.read();
+    }
+    
+    handleCommand(cmd);
+  }
+  
+  // Check DFPlayer status
+  if (dfPlayer.available()) {
+    printDetail(dfPlayer.readType(), dfPlayer.read());
+  }
+  
+  delay(10);
+}
+
+// ===== HANDLE SERIAL COMMAND =====
+void handleCommand(char cmd) {
+  Serial.printf("\n> Command: %c\n", cmd);
+  
+  switch (cmd) {
+    case '1':
+      Serial.println("▶️  Playing track 1 (001.mp3)");
+      dfPlayer.play(1);
+      break;
+      
+    case '2':
+      Serial.println("▶️  Playing track 2 (002.mp3)");
+      dfPlayer.play(2);
+      break;
+      
+    case '3':
+      Serial.println("▶️  Playing track 3 (003.mp3)");
+      dfPlayer.play(3);
+      break;
+      
+    case '4':
+      Serial.println("▶️  Playing track 4 (004.mp3)");
+      dfPlayer.play(4);
+      break;
+      
+    case 's':
+    case 'S':
+      Serial.println("⏹️  Stopped");
+      dfPlayer.pause();
+      break;
+      
+    case 'p':
+    case 'P':
+      Serial.println("⏸️  Pause/Resume");
+      dfPlayer.start();
+      break;
+      
+    case '+':
+      currentVolume++;
+      if (currentVolume > 30) currentVolume = 30;
+      dfPlayer.volume(currentVolume);
+      Serial.printf("🔊 Volume: %d/30\n", currentVolume);
+      break;
+      
+    case '-':
+      currentVolume--;
+      if (currentVolume < 0) currentVolume = 0;
+      dfPlayer.volume(currentVolume);
+      Serial.printf("🔉 Volume: %d/30\n", currentVolume);
+      break;
+      
+    case 'i':
+    case 'I':
+      {
+        Serial.println("\n========== INFO ==========");
+        Serial.printf("Volume: %d/30\n", currentVolume);
+        delay(100);
+        int files = dfPlayer.readFileCounts();
+        Serial.printf("Files: %d\n", files);
+        Serial.println("==========================\n");
+      }
+      break;
+      
+    default:
+      {
+        Serial.println("❌ Unknown command!");
+        Serial.println("Available: 1,2,3,4,s,p,+,-,i");
+      }
+      break;
+  }
+}
+
+// ===== PRINT DFPLAYER DETAIL =====
+void printDetail(uint8_t type, int value) {
+  switch (type) {
+    case DFPlayerPlayFinished:
+      Serial.printf("✅ Finished playing track %d\n", value);
+      break;
+      
+    case DFPlayerCardInserted:
+      Serial.println("✅ SD Card inserted");
+      break;
+      
+    case DFPlayerCardRemoved:
+      Serial.println("⚠️  SD Card removed");
+      break;
+      
+    case DFPlayerCardOnline:
+      Serial.println("✅ SD Card online");
+      break;
+      
+    case DFPlayerError:
+      {
+        Serial.print("❌ Error: ");
+        switch (value) {
+          case Busy:
+            Serial.println("Busy");
+            break;
+          case Sleeping:
+            Serial.println("Sleeping");
+            break;
+          case SerialWrongStack:
+            Serial.println("Serial wrong stack");
+            break;
+          case CheckSumNotMatch:
+            Serial.println("Checksum not match");
+            break;
+          case FileIndexOut:
+            Serial.println("File index out of range");
+            break;
+          case FileMismatch:
+            Serial.println("File mismatch");
+            break;
+          case Advertise:
+            Serial.println("Advertise");
+            break;
+          default:
+            Serial.printf("Unknown error %d\n", value);
+            break;
+        }
+      }
+      break;
+      
+    default:
+      break;
+  }
+}

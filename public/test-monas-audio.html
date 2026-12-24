@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Monas Audio</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f0f0f0;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        button {
+            padding: 15px 30px;
+            font-size: 18px;
+            margin: 10px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            color: white;
+        }
+        .btn-play { background: #22c55e; }
+        .btn-stop { background: #ef4444; }
+        .btn-play:hover { background: #16a34a; }
+        .btn-stop:hover { background: #dc2626; }
+        #status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 5px;
+            background: #e5e7eb;
+        }
+        .success { background: #dcfce7 !important; color: #166534; }
+        .error { background: #fee2e2 !important; color: #991b1b; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎵 Test Monas Audio</h1>
+        <p>Test apakah file <code>TANAH AIRKU.m4a</code> bisa diputar di browser</p>
+        
+        <div>
+            <button class="btn-play" onclick="playAudio()">▶️ PLAY</button>
+            <button class="btn-stop" onclick="stopAudio()">⏹️ STOP</button>
+        </div>
+
+        <div id="status">
+            Status: Ready
+        </div>
+
+        <audio id="testAudio" preload="auto">
+            <source src="audio/TANAH AIRKU.m4a" type="audio/mp4">
+            Your browser does not support the audio element.
+        </audio>
+    </div>
+
+    <script>
+        const audio = document.getElementById('testAudio');
+        const status = document.getElementById('status');
+
+        function updateStatus(message, type = '') {
+            status.textContent = message;
+            status.className = type;
+        }
+
+        function playAudio() {
+            audio.currentTime = 0;
+            audio.play()
+                .then(() => {
+                    updateStatus('✅ Audio playing successfully!', 'success');
+                })
+                .catch((error) => {
+                    updateStatus('❌ Error: ' + error.message, 'error');
+                    console.error('Play error:', error);
+                });
+        }
+
+        function stopAudio() {
+            audio.pause();
+            audio.currentTime = 0;
+            updateStatus('⏹️ Audio stopped', '');
+        }
+
+        // Event listeners
+        audio.addEventListener('loadeddata', () => {
+            console.log('Audio loaded successfully');
+            updateStatus('✅ Audio file loaded. Duration: ' + Math.round(audio.duration) + ' seconds', 'success');
+        });
+
+        audio.addEventListener('error', (e) => {
+            console.error('Audio error:', e);
+            updateStatus('❌ Failed to load audio file. Check console for details.', 'error');
+        });
+
+        audio.addEventListener('ended', () => {
+            updateStatus('✅ Audio finished playing', '');
+        });
+
+        audio.addEventListener('timeupdate', () => {
+            const current = Math.round(audio.currentTime);
+            const duration = Math.round(audio.duration);
+            if (!isNaN(duration)) {
+                updateStatus(`🎵 Playing: ${current}s / ${duration}s`, 'success');
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Choreo Visual Editor - 11 Decoders x 16 Channels</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 32px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+            align-items: center;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 15px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+            color: white;
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .btn-info {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+        }
+
+        .input-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .input-group label {
+            font-weight: 600;
+            color: #333;
+            white-space: nowrap;
+        }
+
+        .input-group input[type="number"] {
+            padding: 8px 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            width: 100px;
+        }
+
+        .grid-container {
+            overflow-x: auto;
+            margin-bottom: 25px;
+            border-radius: 15px;
+            background: #f8f9fa;
+            padding: 20px;
+        }
+
+        .decoder-grid {
+            display: grid;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .decoder-row {
+            background: white;
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .decoder-header {
+            font-weight: 700;
+            margin-bottom: 12px;
+            color: #667eea;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .decoder-header .toggle-all {
+            margin-left: auto;
+            padding: 4px 12px;
+            font-size: 12px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .channels {
+            display: grid;
+            grid-template-columns: repeat(16, 1fr);
+            gap: 8px;
+        }
+
+        .channel {
+            aspect-ratio: 1;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 600;
+            transition: all 0.2s;
+            background: white;
+            color: #999;
+        }
+
+        .channel:hover {
+            transform: scale(1.1);
+            border-color: #667eea;
+        }
+
+        .channel.on {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: #667eea;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
+        }
+
+        .timeline {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 25px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .timeline-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .timeline-header h3 {
+            color: #333;
+            font-size: 18px;
+        }
+
+        .keyframe-list {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 2px solid #eee;
+            border-radius: 10px;
+            padding: 10px;
+        }
+
+        .keyframe-item {
+            padding: 12px;
+            margin-bottom: 8px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s;
+        }
+
+        .keyframe-item:hover {
+            background: #e9ecef;
+            transform: translateX(5px);
+        }
+
+        .keyframe-item.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .keyframe-time {
+            font-weight: 700;
+            font-size: 16px;
+        }
+
+        .keyframe-actions button {
+            padding: 6px 12px;
+            margin-left: 8px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .btn-edit {
+            background: #4facfe;
+            color: white;
+        }
+
+        .btn-delete {
+            background: #f45c43;
+            color: white;
+        }
+
+        .export-box {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 25px;
+        }
+
+        .export-box h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .export-box textarea {
+            width: 100%;
+            height: 200px;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            resize: vertical;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .help-box {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 25px;
+        }
+
+        .help-box h4 {
+            color: #856404;
+            margin-bottom: 10px;
+        }
+
+        .help-box ul {
+            margin-left: 20px;
+            color: #856404;
+        }
+
+        .help-box li {
+            margin-bottom: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎭 Choreo Visual Editor</h1>
+        <p class="subtitle">11 Decoders × 16 Channels = 176 Total Channels</p>
+
+        <!-- Help Box -->
+        <div class="help-box">
+            <h4>📖 Quick Guide:</h4>
+            <ul>
+                <li><strong>Click channel</strong> to toggle ON/OFF (255/0)</li>
+                <li><strong>Add Keyframe</strong> to save current state at specific time</li>
+                <li><strong>Edit/Delete</strong> keyframes from timeline</li>
+                <li><strong>Export</strong> to generate .h file for ESP32</li>
+                <li><strong>Import</strong> to load existing show data</li>
+            </ul>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats">
+            <div class="stat-card">
+                <div class="stat-value" id="totalKeyframes">0</div>
+                <div class="stat-label">Total Keyframes</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="totalChannelsOn">0</div>
+                <div class="stat-label">Channels ON</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="showDuration">0:00</div>
+                <div class="stat-label">Show Duration</div>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls">
+            <div class="input-group">
+                <label for="timestamp">⏱ Time (ms):</label>
+                <input type="number" id="timestamp" value="0" min="0" step="100">
+            </div>
+            
+            <button class="btn btn-primary" onclick="addKeyframe()">
+                ➕ Add Keyframe
+            </button>
+            
+            <button class="btn btn-success" onclick="toggleAllChannels()">
+                💡 Toggle All
+            </button>
+            
+            <button class="btn btn-danger" onclick="clearAll()">
+                🗑️ Clear All
+            </button>
+            
+            <button class="btn btn-warning" onclick="exportShow()">
+                📥 Export .h File
+            </button>
+            
+            <button class="btn btn-info" onclick="showImportDialog()">
+                📤 Import Show
+            </button>
+        </div>
+
+        <!-- Decoder Grid -->
+        <div class="grid-container">
+            <div class="decoder-grid" id="decoderGrid"></div>
+        </div>
+
+        <!-- Timeline -->
+        <div class="timeline">
+            <div class="timeline-header">
+                <h3>⏳ Timeline & Keyframes</h3>
+                <button class="btn btn-primary" onclick="sortKeyframes()">🔄 Sort by Time</button>
+            </div>
+            <div class="keyframe-list" id="keyframeList">
+                <p style="text-align: center; color: #999;">No keyframes yet. Add one above!</p>
+            </div>
+        </div>
+
+        <!-- Export Box -->
+        <div class="export-box">
+            <h3>📄 Generated Code</h3>
+            <textarea id="exportCode" readonly placeholder="Your generated C++ code will appear here..."></textarea>
+            <button class="btn btn-primary" style="margin-top: 10px;" onclick="copyToClipboard()">📋 Copy to Clipboard</button>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let channels = Array(176).fill(0); // 11 decoders × 16 channels
+        let keyframes = [];
+        let currentKeyframeIndex = -1;
+
+        // Initialize
+        function init() {
+            renderDecoderGrid();
+            updateStats();
+        }
+
+        // Render decoder grid
+        function renderDecoderGrid() {
+            const grid = document.getElementById('decoderGrid');
+            grid.innerHTML = '';
+
+            for (let dec = 1; dec <= 11; dec++) {
+                const row = document.createElement('div');
+                row.className = 'decoder-row';
+                
+                const header = document.createElement('div');
+                header.className = 'decoder-header';
+                header.innerHTML = `
+                    <span>🎯 Decoder ${dec}</span>
+                    <button class="toggle-all" onclick="toggleDecoder(${dec})">Toggle All</button>
+                `;
+                row.appendChild(header);
+
+                const channelsDiv = document.createElement('div');
+                channelsDiv.className = 'channels';
+
+                for (let ch = 1; ch <= 16; ch++) {
+                    const channelIndex = (dec - 1) * 16 + (ch - 1);
+                    const channelDiv = document.createElement('div');
+                    channelDiv.className = 'channel' + (channels[channelIndex] ? ' on' : '');
+                    channelDiv.textContent = ch;
+                    channelDiv.onclick = () => toggleChannel(channelIndex);
+                    channelsDiv.appendChild(channelDiv);
+                }
+
+                row.appendChild(channelsDiv);
+                grid.appendChild(row);
+            }
+        }
+
+        // Toggle channel
+        function toggleChannel(index) {
+            channels[index] = channels[index] ? 0 : 255;
+            renderDecoderGrid();
+            updateStats();
+        }
+
+        // Toggle decoder
+        function toggleDecoder(decoder) {
+            const start = (decoder - 1) * 16;
+            const allOn = channels.slice(start, start + 16).every(v => v === 255);
+            for (let i = 0; i < 16; i++) {
+                channels[start + i] = allOn ? 0 : 255;
+            }
+            renderDecoderGrid();
+            updateStats();
+        }
+
+        // Toggle all channels
+        function toggleAllChannels() {
+            const allOn = channels.every(v => v === 255);
+            channels = channels.map(() => allOn ? 0 : 255);
+            renderDecoderGrid();
+            updateStats();
+        }
+
+        // Clear all
+        function clearAll() {
+            if (confirm('Clear all channels?')) {
+                channels = Array(176).fill(0);
+                renderDecoderGrid();
+                updateStats();
+            }
+        }
+
+        // Add keyframe
+        function addKeyframe() {
+            const timestamp = parseInt(document.getElementById('timestamp').value);
+            
+            const keyframe = {
+                timestamp: timestamp,
+                channels: [...channels]
+            };
+
+            keyframes.push(keyframe);
+            sortKeyframes();
+            renderKeyframes();
+            updateStats();
+
+            alert(`Keyframe added at ${timestamp}ms (${formatTime(timestamp)})`);
+        }
+
+        // Sort keyframes
+        function sortKeyframes() {
+            keyframes.sort((a, b) => a.timestamp - b.timestamp);
+            renderKeyframes();
+        }
+
+        // Render keyframes
+        function renderKeyframes() {
+            const list = document.getElementById('keyframeList');
+            
+            if (keyframes.length === 0) {
+                list.innerHTML = '<p style="text-align: center; color: #999;">No keyframes yet. Add one above!</p>';
+                return;
+            }
+
+            list.innerHTML = keyframes.map((kf, index) => `
+                <div class="keyframe-item ${index === currentKeyframeIndex ? 'active' : ''}">
+                    <div>
+                        <span class="keyframe-time">${formatTime(kf.timestamp)}</span>
+                        <span style="color: #999; margin-left: 10px;">${kf.timestamp}ms</span>
+                        <span style="color: #999; margin-left: 10px;">(${kf.channels.filter(v => v > 0).length} channels ON)</span>
+                    </div>
+                    <div class="keyframe-actions">
+                        <button class="btn-edit" onclick="loadKeyframe(${index})">Load</button>
+                        <button class="btn-delete" onclick="deleteKeyframe(${index})">Delete</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Load keyframe
+        function loadKeyframe(index) {
+            channels = [...keyframes[index].channels];
+            document.getElementById('timestamp').value = keyframes[index].timestamp;
+            currentKeyframeIndex = index;
+            renderDecoderGrid();
+            renderKeyframes();
+            updateStats();
+        }
+
+        // Delete keyframe
+        function deleteKeyframe(index) {
+            if (confirm('Delete this keyframe?')) {
+                keyframes.splice(index, 1);
+                currentKeyframeIndex = -1;
+                renderKeyframes();
+                updateStats();
+            }
+        }
+
+        // Update stats
+        function updateStats() {
+            document.getElementById('totalKeyframes').textContent = keyframes.length;
+            document.getElementById('totalChannelsOn').textContent = channels.filter(v => v > 0).length;
+            
+            const maxTime = keyframes.length > 0 ? Math.max(...keyframes.map(kf => kf.timestamp)) : 0;
+            document.getElementById('showDuration').textContent = formatTime(maxTime);
+        }
+
+        // Format time
+        function formatTime(ms) {
+            const seconds = Math.floor(ms / 1000);
+            const minutes = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${minutes}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // Export show
+        function exportShow() {
+            if (keyframes.length === 0) {
+                alert('No keyframes to export!');
+                return;
+            }
+
+            const showName = prompt('Enter show name (e.g., show4):', 'show4');
+            if (!showName) return;
+
+            let code = `// Auto-generated: ${showName.toUpperCase()}\n`;
+            code += `// Generated: ${new Date().toLocaleString()}\n`;
+            code += `// Total Keyframes: ${keyframes.length}\n\n`;
+            code += `const int ${showName}StepCount = ${keyframes.length};\n\n`;
+            code += `const ShowStep ${showName}Steps[] PROGMEM = {\n`;
+
+            keyframes.forEach((kf, index) => {
+                const channelStr = kf.channels.join(',');
+                const comma = index < keyframes.length - 1 ? ',' : '';
+                code += `  {${kf.timestamp}, {${channelStr}}}${comma}\n`;
+            });
+
+            code += `};\n`;
+
+            document.getElementById('exportCode').value = code;
+            alert('Export complete! Code generated below.');
+        }
+
+        // Copy to clipboard
+        function copyToClipboard() {
+            const textarea = document.getElementById('exportCode');
+            textarea.select();
+            document.execCommand('copy');
+            alert('Copied to clipboard!');
+        }
+
+        // Show import dialog
+        function showImportDialog() {
+            const code = prompt('Paste your show data code here:');
+            if (!code) return;
+
+            try {
+                importShow(code);
+                alert('Import successful!');
+            } catch (e) {
+                alert('Import failed: ' + e.message);
+            }
+        }
+
+        // Import show
+        function importShow(code) {
+            // Parse show data from C++ code
+            const stepCountMatch = code.match(/const int \w+StepCount = (\d+);/);
+            const stepsMatch = code.match(/const ShowStep \w+Steps\[\] PROGMEM = \{([\s\S]+?)\};/);
+
+            if (!stepCountMatch || !stepsMatch) {
+                throw new Error('Invalid show data format');
+            }
+
+            const stepsData = stepsMatch[1];
+            const stepMatches = stepsData.matchAll(/\{(\d+), \{([^}]+)\}\}/g);
+
+            keyframes = [];
+            for (const match of stepMatches) {
+                const timestamp = parseInt(match[1]);
+                const channelValues = match[2].split(',').map(v => parseInt(v.trim()));
+                keyframes.push({
+                    timestamp: timestamp,
+                    channels: channelValues
+                });
+            }
+
+            sortKeyframes();
+            renderKeyframes();
+            updateStats();
+        }
+
+        // Initialize on load
+        init();
+    </script>
+</body>
+</html>

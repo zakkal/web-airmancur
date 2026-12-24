@@ -1,0 +1,110 @@
+╔═══════════════════════════════════════════════════════════════╗
+║                                                               ║
+║  CARA UPDATE KE 3 DECODER (24ch + 30ch + 30ch = 84ch)       ║
+║                                                               ║
+╚═══════════════════════════════════════════════════════════════╝
+
+LANGKAH 1: UPDATE DATABASE
+===========================
+Buka Command Prompt di folder c:\projectwater
+
+Jalankan:
+    php update_decoder_config_3decoders.php
+
+Tunggu sampai muncul:
+    ✅ SUCCESS! Database updated with 3 decoders (84 total channels)
+
+
+LANGKAH 2: UPLOAD ARDUINO CODE
+===============================
+1. Buka Arduino IDE
+2. File → Open → c:\projectwater\esp32_dmx_60channel\esp32_dmx_60channel.ino
+3. Tools → Board → ESP32 Dev Module
+4. Tools → Port → (pilih COM port ESP32 kamu)
+5. Click tombol Upload (panah ke kanan)
+6. Tunggu sampai "Done uploading"
+
+
+LANGKAH 3: CEK SERIAL MONITOR
+==============================
+1. Tools → Serial Monitor
+2. Set baud rate: 115200
+3. Lihat output:
+
+    ╔═══════════════════════════════════════╗
+    ║  ESP32 DMX Controller - FLEXIBLE     ║
+    ║  Support: Up to 7 Decoders           ║
+    ╚═══════════════════════════════════════╝
+
+    ===== DECODER CONFIGURATION =====
+    Decoder 1: 24 channels, DMX addr 1-72
+    Decoder 2: 30 channels, DMX addr 25-114
+    Decoder 3: 30 channels, DMX addr 55-144
+    TOTAL: 84 channels
+    =================================
+
+    [WiFi] IP: 192.168.1.10
+    ║  READY!  ║
+
+
+LANGKAH 4: SAMBUNG KABEL DECODER
+=================================
+ESP32 DMX OUT → Decoder 1 DMX IN (24 channel)
+                Decoder 1 DMX OUT → Decoder 2 DMX IN (30 channel)
+                                    Decoder 2 DMX OUT → Decoder 3 DMX IN (30 channel)
+
+
+LANGKAH 5: TEST DI WEB
+======================
+1. Buka browser: http://localhost
+2. Klik "Manual Control" atau "Effect Tester"
+3. Pilih dropdown "Decoder" → pilih "Decoder 3"
+4. Pilih channel apa saja (1-30)
+5. Set warna RGB atau start effect
+6. Lihat lampu di Decoder 3 nyala!
+
+
+CEK APAKAH BERHASIL:
+====================
+Serial Monitor akan show:
+    ✓ CH55 (D3-C1) RGB(255,0,0) [LAMP]
+    ✓ Effect 9 started on Decoder 3 Channel 5 (Absolute CH59)
+
+
+TROUBLESHOOTING:
+================
+❌ Database error?
+   → Cek file .env ada DB_DATABASE, DB_USERNAME, DB_PASSWORD
+
+❌ Arduino compile error?
+   → Install library: esp_dmx (Tools → Manage Libraries)
+
+❌ ESP32 tidak connect?
+   → Cek WiFi SSID="Camp Zuzu", Password="imtek12345"
+   → Cek .env ESP32_IP=192.168.1.10
+
+❌ Decoder 3 tidak nyala?
+   → Cek kabel DMX OUT decoder 2 ke DMX IN decoder 3
+   → Cek Serial Monitor ada log "CH55" atau lebih
+
+
+SELESAI! ✅
+===========
+Sekarang kamu punya 84 channel total:
+- Decoder 1: 24 channel
+- Decoder 2: 30 channel
+- Decoder 3: 30 channel
+
+Semua effect dan kontrol sudah bisa pakai Decoder 3!
+
+Mau tambah Decoder 4 nanti? Gampang! Tinggal edit setup() di Arduino aja.
+
+
+═══════════════════════════════════════════════════════════════
+File bantuan lainnya:
+- DECODER3_READY.md         → Quick guide lengkap
+- FLEXIBLE_DECODER_SYSTEM.md → Dokumentasi teknis
+- UPDATE_SUMMARY_NOV11.md    → Summary update lengkap
+═══════════════════════════════════════════════════════════════
+
+DONE! 🎉💡🚀

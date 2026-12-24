@@ -426,14 +426,11 @@
                             <label class="block text-xs font-semibold text-gray-700 mb-1.5">
                                 🎚️ Decoder
                             </label>
-                            <select x-model="effectDecoder"
+                            <select x-model="effectDecoder" wire:model.live="effectDecoder"
                                     class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm bg-white">
-                                <option value="1">Decoder 1</option>
-                                <option value="2">Decoder 2</option>
-                                <option value="3">Decoder 3</option>
-                                <option value="4">Decoder 4</option>
-                                <option value="5">Decoder 5</option>
-                                <option value="6">Decoder 6</option>
+                                @foreach($decoders as $decoder)
+                                    <option value="{{ $decoder->id }}">{{ $decoder->name }} ({{ $decoder->channels->count() }}ch)</option>
+                                @endforeach
                             </select>
                         </div>
                         <div>
@@ -442,36 +439,16 @@
                             </label>
                             <select x-model="effectChannel"
                                     class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm bg-white">
-                                <option value="1">Ch 1</option>
-                                <option value="2">Ch 2</option>
-                                <option value="3">Ch 3</option>
-                                <option value="4">Ch 4</option>
-                                <option value="5">Ch 5</option>
-                                <option value="6">Ch 6</option>
-                                <option value="7">Ch 7</option>
-                                <option value="8">Ch 8</option>
-                                <option value="9">Ch 9</option>
-                                <option value="10">Ch 10</option>
-                                <option value="11">Ch 11</option>
-                                <option value="12">Ch 12</option>
-                                <option value="13">Ch 13</option>
-                                <option value="14">Ch 14</option>
-                                <option value="15">Ch 15</option>
-                                <option value="16">Ch 16</option>
-                                <option value="17">Ch 17</option>
-                                <option value="18">Ch 18</option>
-                                <option value="19">Ch 19</option>
-                                <option value="20">Ch 20</option>
-                                <option value="21">Ch 21</option>
-                                <option value="22">Ch 22</option>
-                                <option value="23">Ch 23</option>
-                                <option value="24">Ch 24</option>
-                                <option value="25">Ch 25</option>
-                                <option value="26">Ch 26</option>
-                                <option value="27">Ch 27</option>
-                                <option value="28">Ch 28</option>
-                                <option value="29">Ch 29</option>
-                                <option value="30">Ch 30</option>
+                                @if($effectDecoder)
+                                    @foreach($this->getChannelsForEffectDecoder() as $channel)
+                                        <option value="{{ $channel->channel_number }}">
+                                            Ch {{ $channel->channel_number }}
+                                            @if($channel->name) - {{ $channel->name }}@endif
+                                        </option>
+                                    @endforeach
+                                @else
+                                    <option value="">Select decoder first</option>
+                                @endif
                             </select>
                         </div>
                     </div>
@@ -696,14 +673,11 @@
                                 <label class="block text-xs font-semibold text-gray-700 mb-1.5">
                                     🔌 Decoder
                                 </label>
-                                <select wire:model="pumpDecoder"
+                                <select wire:model.live="pumpDecoder"
                                         class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm bg-white">
-                                    <option value="1">Decoder 1</option>
-                                    <option value="2">Decoder 2</option>
-                                    <option value="3">Decoder 3</option>
-                                    <option value="4">Decoder 4</option>
-                                    <option value="5">Decoder 5</option>
-                                    <option value="6">Decoder 6</option>
+                                    @foreach($decoders as $decoder)
+                                        <option value="{{ $decoder->id }}">{{ $decoder->name }} ({{ $decoder->channels->count() }}ch)</option>
+                                    @endforeach
                                 </select>
                             </div>
                             <div>
@@ -712,9 +686,9 @@
                                 </label>
                                 <select wire:model="pumpId"
                                         class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm bg-white">
-                                    @for($i = 1; $i <= 30; $i++)
-                                    <option value="{{ $i }}">Ch {{ $i }}</option>
-                                    @endfor
+                                    @foreach($this->getChannelsForPumpDecoder() as $ch)
+                                    <option value="{{ $ch }}">Ch {{ $ch }}</option>
+                                    @endforeach
                                 </select>
                             </div>
                         </div>

@@ -1,0 +1,109 @@
+════════════════════════════════════════════════════════════════
+            AUTO-PLAYLIST COMPLETE TIMELINE
+         Total Cycle: 10 minutes 26 seconds
+════════════════════════════════════════════════════════════════
+
+┌────────────────────────────────────────────────────────────┐
+│  00:00 - 00:30  │  SHOW 1  │  NO AUDIO  │  Sequential     │
+│                 │          │            │  Fill 1-30      │
+├────────────────────────────────────────────────────────────┤
+│  00:30 - 00:35  │  JEDA #1 │  Silence   │  All OFF        │
+├────────────────────────────────────────────────────────────┤
+│  00:35 - 03:43  │  SHOW 2  │  001.mp3   │  Random waves   │
+│                 │          │  (3:08)    │  + patterns     │
+├────────────────────────────────────────────────────────────┤
+│  03:43 - 03:48  │  JEDA #2 │  Silence   │  All OFF        │
+├────────────────────────────────────────────────────────────┤
+│  03:48 - 08:02  │  SHOW 3  │  002.mp3   │  Wave effects   │
+│                 │          │  (4:14)    │  + sequences    │
+├────────────────────────────────────────────────────────────┤
+│  08:02 - 08:07  │  JEDA #3 │  Silence   │  All OFF        │
+├────────────────────────────────────────────────────────────┤
+│  08:07 - 10:21  │  SHOW 4  │  003.mp3   │  Random burst   │
+│                 │          │  (2:14)    │  + wave finale  │
+├────────────────────────────────────────────────────────────┤
+│  10:21 - 10:26  │  JEDA #4 │  Silence   │  All OFF        │
+└────────────────────────────────────────────────────────────┘
+                           ↓
+                      LOOP TO SHOW 1
+
+VISUAL REPRESENTATION:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+00:00 ████████████████ Show 1 (30s, no audio)
+00:30 ░░░░░ Jeda 5s
+00:35 ████████████████████████████████ Show 2 (3:08, 001.mp3)
+03:43 ░░░░░ Jeda 5s
+03:48 ██████████████████████████████████████ Show 3 (4:14, 002.mp3)
+08:02 ░░░░░ Jeda 5s
+08:07 ████████████████████ Show 4 (2:14, 003.mp3)
+10:21 ░░░░░ Jeda 5s
+10:26 ↻ LOOP back to Show 1
+
+SHOW DETAILS:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📺 SHOW 1 (30s)
+   ├─ No audio
+   ├─ Sequential fill 1→30
+   ├─ Random patterns phase
+   └─ Fade out ending
+
+📺 SHOW 2 (3:08 = 188s)
+   ├─ Music: 001.mp3
+   ├─ Sequential start
+   ├─ Wave patterns
+   └─ Complex choreography
+
+📺 SHOW 3 (4:14 = 254s)
+   ├─ Music: 002.mp3
+   ├─ Longest show
+   ├─ Wave + chase effects
+   └─ Mirrored sequences
+
+📺 SHOW 4 (2:14 = 134s)
+   ├─ Music: 003.mp3
+   ├─ Silent intro (0-7s)
+   ├─ Random bursts (7-24s)
+   ├─ Fast fill (24-124s)
+   └─ Wave finale (124-134s)
+
+TIMING BREAKDOWN:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Active Shows:    606 seconds (10:06)
+Jeda Periods:     20 seconds (0:20)
+Total Cycle:     626 seconds (10:26)
+
+Shows with Music:  576 seconds (9:36)
+Shows without:      30 seconds (0:30)
+Silent Periods:     20 seconds (0:20)
+
+POWER CONSUMPTION ESTIMATE:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Active Show:  ~1500W (all pumps + lights)
+Jeda:         ~50W (ESP32 + decoder only)
+Average:      ~1450W per cycle
+
+Per hour (5.74 cycles):  ~8.3 kWh
+Per 8 hours (45 cycles): ~65 kWh
+
+AUTO-START SEQUENCE:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Power ON
+  ↓
+ESP32 boots (2s)
+  ↓
+DMX Setup (2s)
+  ↓
+DFPlayer Setup (3s)
+  ↓
+Wait 3 seconds
+  ↓
+AUTO-START PLAYLIST!
+
+════════════════════════════════════════════════════════════════
+              🎉 READY FOR CONTINUOUS OPERATION 🎉
+════════════════════════════════════════════════════════════════

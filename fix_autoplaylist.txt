@@ -1,0 +1,85 @@
+// AUTO-PLAYLIST LOGIC FIX
+// Sequence: Show 1 -> Jeda 5s -> Show 2 -> Jeda 5s -> Show 3 -> Jeda 5s -> Show 4 -> Jeda 5s -> Loop
+
+// Step mapping:
+// 0 = Starting (will start Show 1)
+// 1 = Show 1 running
+// 2 = Jeda after Show 1
+// 3 = Show 2 running  
+// 4 = Jeda after Show 2
+// 5 = Show 3 running
+// 6 = Jeda after Show 3
+// 7 = Show 4 running
+// 8 = Jeda after Show 4 (then loop back to step 1)
+
+void startAutoPlaylist() {
+  Serial.println("\n========================================");
+  Serial.println("AUTO PLAYLIST MODE - STARTING!");
+  Serial.println("========================================");
+  Serial.println("Sequence:");
+  Serial.println("  1. Show 1 (30s, NO AUDIO)");
+  Serial.println("  2. Jeda 5s");
+  Serial.println("  3. Show 2 (3:08, 001.mp3)");
+  Serial.println("  4. Jeda 5s");
+  Serial.println("  5. Show 3 (4:14, 002.mp3)");
+  Serial.println("  6. Jeda 5s");
+  Serial.println("  7. Show 4 (2:14, 003.mp3)");
+  Serial.println("  8. Jeda 5s -> Loop");
+  Serial.println("========================================\n");
+  
+  autoPlaylistMode = true;
+  autoPlaylistStep = 1;
+  startShow1();
+}
+
+void runAutoPlaylist() {
+  // Check if show completed and needs jeda
+  if (!isPlaying && autoPlaylistMode) {
+    if (autoPlaylistStep == 1) {
+      // Show 1 done -> Jeda
+      Serial.println("[AUTO PLAYLIST] Show 1 done -> Jeda 5s...\n");
+      autoPlaylistStep = 2;
+      autoJedaStart = millis();
+      return;
+    } else if (autoPlaylistStep == 3) {
+      // Show 2 done -> Jeda
+      Serial.println("[AUTO PLAYLIST] Show 2 done -> Jeda 5s...\n");
+      autoPlaylistStep = 4;
+      autoJedaStart = millis();
+      return;
+    } else if (autoPlaylistStep == 5) {
+      // Show 3 done -> Jeda
+      Serial.println("[AUTO PLAYLIST] Show 3 done -> Jeda 5s...\n");
+      autoPlaylistStep = 6;
+      autoJedaStart = millis();
+      return;
+    } else if (autoPlaylistStep == 7) {
+      // Show 4 done -> Jeda -> Loop
+      Serial.println("[AUTO PLAYLIST] Show 4 done -> Jeda 5s -> Loop...\n");
+      autoPlaylistStep = 8;
+      autoJedaStart = millis();
+      return;
+    }
+  }
+  
+  // Check jeda elapsed and start next show
+  unsigned long jedaElapsed = millis() - autoJedaStart;
+  
+  if (autoPlaylistStep == 2 && jedaElapsed >= 5000) {
+    Serial.println("[AUTO PLAYLIST] Jeda done -> Show 2...\n");
+    autoPlaylistStep = 3;
+    startShow2();
+  } else if (autoPlaylistStep == 4 && jedaElapsed >= 5000) {
+    Serial.println("[AUTO PLAYLIST] Jeda done -> Show 3...\n");
+    autoPlaylistStep = 5;
+    startShow3();
+  } else if (autoPlaylistStep == 6 && jedaElapsed >= 5000) {
+    Serial.println("[AUTO PLAYLIST] Jeda done -> Show 4...\n");
+    autoPlaylistStep = 7;
+    startShow4();
+  } else if (autoPlaylistStep == 8 && jedaElapsed >= 5000) {
+    Serial.println("[AUTO PLAYLIST] Jeda done -> Loop to Show 1...\n");
+    autoPlaylistStep = 1;
+    startShow1();
+  }
+}

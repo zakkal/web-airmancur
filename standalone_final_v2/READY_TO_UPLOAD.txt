@@ -1,0 +1,52 @@
+========================================
+READY TO UPLOAD TO ESP32
+========================================
+
+FILE: standalone_final_v2.ino
+
+WHAT WAS FIXED:
+✓ Auto-playlist now transitions correctly between shows
+✓ Shows no longer call stopShow() when in auto-playlist mode
+✓ Shows set isPlaying=false instead, preserving autoPlaylistMode
+✓ runAutoPlaylist() handles jeda (5s pause) transitions
+✓ Manual single show mode still works correctly
+
+AUTO-PLAYLIST SEQUENCE:
+1. Show 1 (30s, NO AUDIO)
+2. Jeda 5s
+3. Show 2 (3:08, 001.mp3)
+4. Jeda 5s
+5. Show 3 (4:14, 002.mp3)
+6. Jeda 5s
+7. Show 4 (2:14, 003.mp3)
+8. Jeda 5s → Loop back to Show 1
+
+TOTAL CYCLE: 10 minutes 26 seconds
+
+HOW TO UPLOAD:
+1. Open Arduino IDE
+2. Load: standalone_final_v2\standalone_final_v2.ino
+3. Select: ESP32 Dev Module
+4. Set COM port
+5. Upload
+
+WHAT TO EXPECT:
+- System auto-starts auto-playlist after 3 seconds
+- Show 1 plays for 30 seconds
+- Shows "Show 1 completed!"
+- Shows "[AUTO PLAYLIST] Show 1 done -> Jeda 5s..."
+- After 5 seconds, shows "[AUTO PLAYLIST] Jeda done -> Show 2..."
+- Show 2 starts with music (002.mp3)
+- Continues through all shows
+- Loops back to Show 1 automatically
+
+MANUAL CONTROLS STILL WORK:
+- 'a' = Start auto-playlist
+- '1' = Show 1 only
+- '2' = Show 2 only
+- '3' = Show 3 only
+- '4' = Show 4 only
+- 's' = Stop everything
+- BUTTON = Toggle auto-playlist on/off
+
+========================================

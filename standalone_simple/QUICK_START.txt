@@ -1,0 +1,143 @@
+========================================
+QUICK START - STANDALONE FOUNTAIN (PUMP WAVE)
+========================================
+
+SYSTEM OVERVIEW
+---------------
+- Decoder 1: 30 Pumps (DMX 1-30, 1 channel per pump)
+- Decoder 2: RGB LEDs (DMX 31-60, 3 channels per LED)
+- Effect: Sequential pump wave (Ch1->30, all off, Ch30->1, loop!)
+- Duration: 3 minutes 35 seconds (loop effect)
+
+
+STEP 1: WIRING
+--------------
+DFPlayer (Music):
+  ESP32 GPIO 27 -> DFPlayer RX
+  ESP32 GPIO 14 -> DFPlayer TX
+  ESP32 5V -> DFPlayer VCC
+  ESP32 GND -> DFPlayer GND
+
+MAX3485 (DMX):
+  ESP32 GPIO 16 -> MAX3485 RXD (CROSSED!)
+  ESP32 GPIO 17 -> MAX3485 TXD (CROSSED!)
+  ESP32 3V3 -> MAX3485 VCC (3.3V!)
+  ESP32 GND -> MAX3485 GND
+  MAX3485 A -> DMX XLR pin 3
+  MAX3485 B -> DMX XLR pin 2
+
+Button (optional):
+  ESP32 GPIO 32 -> Button -> GND
+
+Decoders:
+  Decoder 1: Address 1 (Pumps, DMX 1-30)
+  Decoder 2: Address 31 (RGB LEDs, DMX 31-60)
+
+
+STEP 2: SD CARD
+---------------
+- Format SD card to FAT32
+- Copy 001.mp3 to root folder (3:35 duration)
+- Insert into DFPlayer
+
+
+STEP 3: UPLOAD CODE
+-------------------
+1. Open standalone_simple.ino
+2. DISCONNECT GPIO 16,17,27,14 during upload
+3. Click Upload in Arduino IDE
+4. Wait "Done uploading"
+5. RECONNECT all GPIO pins
+6. Press RESET on ESP32
+
+
+STEP 4: TEST WAVE EFFECT
+-------------------------
+1. Open Serial Monitor (115200 baud)
+2. Type "1" and press Enter
+3. Watch Serial output:
+   [X ms] Pump Wave: DMX Ch1 = 255 (FORWARD)
+   [X ms] Pump Wave: DMX Ch2 = 255 (FORWARD)
+   ...
+   [X ms] Pump Wave: DMX Ch30 = 255 (FORWARD)
+   >>> ALL PUMPS OFF
+   >>> Direction: REVERSE (Ch30->Ch1)
+   [X ms] Pump Wave: DMX Ch30 = 255 (REVERSE)
+   ...
+
+4. Watch Decoder 1:
+   - Pumps turn on sequentially (1->30)
+   - All pumps off
+   - Pumps turn on reverse (30->1)
+   - All pumps off
+   - LOOP for 3:35!
+
+5. Music plays synchronized with wave!
+
+
+ADJUST WAVE SPEED
+-----------------
+Edit in code:
+  const int waveDelay = 100;  // Default 100ms
+  
+  50ms  = Faster wave
+  100ms = Normal (default)
+  200ms = Slower wave
+
+Recompile and upload!
+
+
+ADJUST PUMP SPEED
+-----------------
+Edit in code:
+  const int waveValue = 255;  // Default full speed
+  
+  128 = Half speed
+  180 = Medium speed
+  255 = Full speed (default)
+
+
+TROUBLESHOOTING
+===============
+
+Upload fails:
+  -> Disconnect GPIO 16,17,27,14 during upload
+  -> Lower upload speed to 115200
+  -> Hold BOOT button while uploading
+
+DFPlayer fails:
+  -> Check SD FAT32
+  -> Check 001.mp3 exists in root
+  -> Check 5V power (not 3.3V!)
+
+DMX not working:
+  -> Check Serial Monitor for wave output
+  -> If you see "Pump Wave: DMX ChX = 255" → code working!
+  -> Problem is hardware: check wiring or decoder power
+  -> Check 3.3V power to MAX3485 (not 5V!)
+  -> Check CROSSED wiring (GPIO 16->RXD, 17->TXD)
+  -> Swap A/B terminals if needed
+  -> Check Decoder 1 has 12V power
+  -> Check Decoder 1 address = 1 (or 001)
+
+
+COMMANDS
+========
+1 = Start wave show (3:35)
+s = Stop
++ = Volume up
+- = Volume down
+
+
+NEXT: MULTIPLE SHOWS
+====================
+Add more button commands:
+  1 = Pump wave
+  2 = Pump all on
+  3 = Pump random
+  4 = Custom show
+
+Edit loop() to handle '2', '3', '4' commands!
+
+
+DONE! Enjoy the pump wave! 🌊

@@ -21,6 +21,11 @@ class ShowManager extends Component
     public $scheduleDate;
     public $scheduleTime;
     
+    // Timer Show Modal Properties
+    public $showTimerModal = false;
+    public $timerShowName = '';
+    public $timerShowDuration = 60; // Default 1 minute
+    
     // Hidden properties for form submission
     public $scheduleShowIdHidden;
     public $scheduleDateHidden;
@@ -78,11 +83,40 @@ class ShowManager extends Component
         $this->showScheduleModal = false;
         $this->reset(['scheduleShowId', 'scheduleDate', 'scheduleTime']);
     }
+    
+    public function createTimerShow()
+    {
+        $this->validate([
+            'timerShowName' => 'required|min:3',
+            'timerShowDuration' => 'required|integer|min:10|max:600', // 10s to 10 minutes
+        ]);
+        
+        $show = Show::create([
+            'name' => $this->timerShowName,
+            'duration' => $this->timerShowDuration,
+            'show_type' => 'timer',
+            'source' => 'timer',
+            'audio_file' => null,
+        ]);
+        
+        ActivityLog::create([
+            'action' => 'Create Timer Show',
+            'description' => "Created timer show: {$this->timerShowName} ({$this->timerShowDuration} seconds)",
+            'ip_address' => request()->ip(),
+        ]);
+        
+        $this->showTimerModal = false;
+        $this->reset(['timerShowName', 'timerShowDuration']);
+        
+        return redirect()->route('timer-editor');
+    }
 
     public function loadShows()
     {
         // Aggressive optimization: Load minimal data only
-        $this->shows = Show::select('id', 'name', 'description', 'audio_file', 'thumbnail', 'duration', 'created_at')
+        // ONLY show choreography shows (with audio), exclude effect-tester shows
+        $this->shows = Show::select('id', 'name', 'description', 'audio_file', 'thumbnail', 'duration', 'source', 'created_at')
+            ->where('source', 'choreography') // Filter: only choreography shows
             ->withCount(['schedules' => function ($query) {
                 $query->where('status', 'pending');
             }])
@@ -307,6 +341,7 @@ class ShowManager extends Component
             'audio_file' => $originalShow->audio_file,
             'thumbnail' => $originalShow->thumbnail,
             'duration' => $originalShow->duration,
+            'source' => $originalShow->source, // Copy source type
         ]);
 
         foreach ($originalShow->keyframes as $keyframe) {
@@ -398,6 +433,8 @@ class ShowManager extends Component
                 'show_id' => $schedule->show->id,
                 'show_name' => $schedule->show->name,
                 'audio_file' => $audioUrl,
+                'duration' => $schedule->show->duration, // Duration in seconds
+                'loop_count' => $schedule->show->loop_count ?? 0, // NEW: Loop count
                 'scheduled_at' => $schedule->scheduled_at->toIso8601String(),
                 'seconds_until_play' => $schedule->scheduled_at->diffInSeconds($now, false),
                 'keyframes' => $schedule->show->keyframes()->orderBy('timestamp')->get()

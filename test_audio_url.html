@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Audio URL</title>
+</head>
+<body>
+    <h1>Test Audio URL Loading</h1>
+    
+    <h2>Test 1: Direct API Route</h2>
+    <p>URL: <code id="url1"></code></p>
+    <audio id="audio1" controls preload="auto"></audio>
+    <p>Status: <span id="status1">Loading...</span></p>
+    <p>Ready State: <span id="ready1">-</span></p>
+    <p>Network State: <span id="network1">-</span></p>
+    <p>Error: <span id="error1">-</span></p>
+    
+    <h2>Test 2: Old Storage Path</h2>
+    <p>URL: <code id="url2"></code></p>
+    <audio id="audio2" controls preload="auto"></audio>
+    <p>Status: <span id="status2">Loading...</span></p>
+    <p>Ready State: <span id="ready2">-</span></p>
+    <p>Network State: <span id="network2">-</span></p>
+    <p>Error: <span id="error2">-</span></p>
+    
+    <h2>Console Log:</h2>
+    <pre id="log" style="background: #f0f0f0; padding: 10px; max-height: 400px; overflow-y: scroll;"></pre>
+    
+    <script>
+        const log = document.getElementById('log');
+        function addLog(msg) {
+            const timestamp = new Date().toLocaleTimeString();
+            log.textContent += `[${timestamp}] ${msg}\n`;
+            console.log(msg);
+        }
+        
+        // Test filename from your error
+        const filename = '1794377320_6af4066814ce5.mp3';
+        
+        // TEST 1: /api/audio/ route
+        const url1 = `/api/audio/${filename}`;
+        document.getElementById('url1').textContent = url1;
+        const audio1 = document.getElementById('audio1');
+        audio1.src = url1;
+        
+        addLog(`TEST 1: Loading ${url1}`);
+        
+        audio1.addEventListener('loadstart', () => {
+            addLog('TEST 1: loadstart event');
+            document.getElementById('status1').textContent = 'Loading started...';
+        });
+        
+        audio1.addEventListener('loadeddata', () => {
+            addLog('TEST 1: loadeddata event');
+            document.getElementById('status1').textContent = 'Data loaded!';
+        });
+        
+        audio1.addEventListener('canplaythrough', () => {
+            addLog('TEST 1: canplaythrough event - FULLY LOADED');
+            document.getElementById('status1').textContent = 'FULLY LOADED ✅';
+            document.getElementById('status1').style.color = 'green';
+            document.getElementById('status1').style.fontWeight = 'bold';
+        });
+        
+        audio1.addEventListener('error', (e) => {
+            addLog(`TEST 1: ERROR! Code: ${audio1.error?.code}, Message: ${audio1.error?.message}`);
+            document.getElementById('status1').textContent = 'ERROR ❌';
+            document.getElementById('status1').style.color = 'red';
+            document.getElementById('error1').textContent = `Code ${audio1.error?.code}: ${audio1.error?.message}`;
+            document.getElementById('error1').style.color = 'red';
+        });
+        
+        setInterval(() => {
+            document.getElementById('ready1').textContent = audio1.readyState;
+            document.getElementById('network1').textContent = audio1.networkState;
+        }, 100);
+        
+        // TEST 2: Old /storage/audio/ path
+        const url2 = `/storage/audio/${filename}`;
+        document.getElementById('url2').textContent = url2;
+        const audio2 = document.getElementById('audio2');
+        audio2.src = url2;
+        
+        addLog(`TEST 2: Loading ${url2}`);
+        
+        audio2.addEventListener('loadstart', () => {
+            addLog('TEST 2: loadstart event');
+            document.getElementById('status2').textContent = 'Loading started...';
+        });
+        
+        audio2.addEventListener('loadeddata', () => {
+            addLog('TEST 2: loadeddata event');
+            document.getElementById('status2').textContent = 'Data loaded!';
+        });
+        
+        audio2.addEventListener('canplaythrough', () => {
+            addLog('TEST 2: canplaythrough event - FULLY LOADED');
+            document.getElementById('status2').textContent = 'FULLY LOADED ✅';
+            document.getElementById('status2').style.color = 'green';
+            document.getElementById('status2').style.fontWeight = 'bold';
+        });
+        
+        audio2.addEventListener('error', (e) => {
+            addLog(`TEST 2: ERROR! Code: ${audio2.error?.code}, Message: ${audio2.error?.message}`);
+            document.getElementById('status2').textContent = 'ERROR ❌';
+            document.getElementById('status2').style.color = 'red';
+            document.getElementById('error2').textContent = `Code ${audio2.error?.code}: ${audio2.error?.message}`;
+            document.getElementById('error2').style.color = 'red';
+        });
+        
+        setInterval(() => {
+            document.getElementById('ready2').textContent = audio2.readyState;
+            document.getElementById('network2').textContent = audio2.networkState;
+        }, 100);
+        
+        // Network State codes
+        addLog('Network State: 0=EMPTY, 1=IDLE, 2=LOADING, 3=NO_SOURCE');
+        addLog('Ready State: 0=NOTHING, 1=METADATA, 2=CURRENT_DATA, 3=FUTURE_DATA, 4=ENOUGH_DATA');
+    </script>
+</body>
+</html>

@@ -24,6 +24,10 @@ class ChoreographyEditor extends Component
     public $duration = 0;
 
     public $keyframes = [];
+    
+    public $noAudio = false; // NEW: Flag untuk show tanpa musik
+    
+    public $decoderId = null; // NEW: Decoder ID dari URL parameter
 
     public $currentTime = 0;
     
@@ -519,6 +523,7 @@ class ChoreographyEditor extends Component
             'audio_file' => $audioPath,
             'thumbnail' => $thumbnailPath,
             'duration' => $this->duration,
+            'source' => 'choreography', // Mark as choreography show (with audio)
         ]);
 
         foreach ($this->keyframes as $keyframe) {
@@ -603,13 +608,41 @@ class ChoreographyEditor extends Component
     {
         $savedEffects = SavedLightEffect::orderBy('created_at', 'desc')->get();
         
+        // Get decoders and channels from database
+        $decoders = \App\Models\Decoder::with('channels')->orderBy('id')->get();
+        
         \Log::info('ChoreographyEditor render', [
             'savedEffects_count' => $savedEffects->count(),
             'savedEffects' => $savedEffects->toArray(),
+            'decoders_count' => $decoders->count(),
         ]);
         
         return view('livewire.choreography-editor', [
             'savedEffects' => $savedEffects,
+            'decoders' => $decoders,
         ]);
+    }
+    
+    // Get channels for selected decoder (for effect/pump)
+    public function getChannelsForEffectDecoder()
+    {
+        if (!$this->effectDecoder) {
+            return [];
+        }
+        
+        return \App\Models\DecoderChannel::where('decoder_id', $this->effectDecoder)
+            ->orderBy('channel_number')
+            ->get();
+    }
+    
+    public function getChannelsForPumpDecoder()
+    {
+        if (!$this->pumpDecoder) {
+            return [];
+        }
+        
+        return \App\Models\DecoderChannel::where('decoder_id', $this->pumpDecoder)
+            ->orderBy('channel_number')
+            ->get();
     }
 }

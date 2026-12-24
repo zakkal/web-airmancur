@@ -1,0 +1,150 @@
+# ========================================
+# LIGHT SHOW TIMING - 9 DECODER INTERLEAVED
+# ========================================
+# Edit file ini untuk atur timing per group
+# Format: DETIK | GROUP | DECODER
+# 
+# Groups:
+#   A = Decoder 1, 4, 7 (tersebar)
+#   B = Decoder 2, 5, 8 (tersebar)
+#   C = Decoder 3, 6, 9 (tersebar)
+# 
+# Semua channel di decoder group nyala FULL (255)
+# Pattern akan LOOP terus menerus (ga berhenti)
+# ========================================
+
+# START - Semua mati dulu
+0     | OFF   | -
+
+# GROUP A nyala (Decoder 1, 4, 7)
+5     | A     | 1,4,7
+
+# GROUP B nyala (Decoder 2, 5, 8)
+10    | B     | 2,5,8
+
+# GROUP C nyala (Decoder 3, 6, 9)
+15    | C     | 3,6,9
+
+# GROUP A nyala lagi
+20    | A     | 1,4,7
+
+# GROUP B nyala lagi
+25    | B     | 2,5,8
+
+# GROUP C nyala lagi
+30    | C     | 3,6,9
+
+# GROUP A nyala lagi
+35    | A     | 1,4,7
+
+# GROUP B nyala lagi
+40    | B     | 2,5,8
+
+# GROUP C nyala lagi
+45    | C     | 3,6,9
+
+# GROUP A nyala lagi
+50    | A     | 1,4,7
+
+# GROUP B nyala lagi
+55    | B     | 2,5,8
+
+# GROUP C nyala lagi (1 menit)
+60    | C     | 3,6,9
+
+# GROUP A nyala lagi
+65    | A     | 1,4,7
+
+# GROUP B nyala lagi
+70    | B     | 2,5,8
+
+# GROUP C nyala lagi
+75    | C     | 3,6,9
+
+# GROUP A nyala lagi
+80    | A     | 1,4,7
+
+# GROUP B nyala lagi
+85    | B     | 2,5,8
+
+# GROUP C nyala lagi (1.5 menit)
+90    | C     | 3,6,9
+
+# GROUP A nyala lagi
+95    | A     | 1,4,7
+
+# GROUP B nyala lagi
+100   | B     | 2,5,8
+
+# GROUP C nyala lagi
+105   | C     | 3,6,9
+
+# GROUP A nyala lagi
+110   | A     | 1,4,7
+
+# GROUP B nyala lagi
+115   | B     | 2,5,8
+
+# GROUP C nyala lagi (2 menit)
+120   | C     | 3,6,9
+
+# GROUP A nyala lagi
+125   | A     | 1,4,7
+
+# GROUP B nyala lagi
+130   | B     | 2,5,8
+
+# GROUP C nyala lagi
+135   | C     | 3,6,9
+
+# GROUP A nyala lagi
+140   | A     | 1,4,7
+
+# GROUP B nyala lagi
+145   | B     | 2,5,8
+
+# GROUP C nyala lagi (2.5 menit)
+150   | C     | 3,6,9
+
+# GROUP A nyala lagi
+155   | A     | 1,4,7
+
+# GROUP B nyala lagi
+160   | B     | 2,5,8
+
+# GROUP C nyala lagi
+165   | C     | 3,6,9
+
+# GROUP A nyala lagi
+170   | A     | 1,4,7
+
+# GROUP B nyala lagi
+175   | B     | 2,5,8
+
+# END - 3 menit (akan auto loop dari awal!)
+180   | END   | -
+
+# ========================================
+# NOTES:
+# ========================================
+# - Pattern repeat tiap 15 detik (A→B→C)
+# - Tiap group nyala 5 detik
+# - Total duration: 3 menit (180 detik)
+# - AUTO LOOP: Show akan restart otomatis!
+# 
+# CARA EDIT:
+# 1. Ubah angka detik di kolom pertama
+# 2. Ubah group (A/B/C) di kolom kedua
+# 3. Decoder akan otomatis sesuai group:
+#    - Group A = Dec 1,4,7
+#    - Group B = Dec 2,5,8
+#    - Group C = Dec 3,6,9
+# 
+# Contoh edit timing:
+#   10    | A     | 1,4,7    <- Group A nyala di detik 10
+#   15    | B     | 2,5,8    <- Group B nyala di detik 15
+#   20    | C     | 3,6,9    <- Group C nyala di detik 20
+# 
+# Setelah edit, jalankan:
+#   php generate_from_timing.php
+# ========================================

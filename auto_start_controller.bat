@@ -8,7 +8,7 @@ echo Starting Laravel Controller...
 echo.
 
 REM Ganti path ini sesuai lokasi project kamu
-cd /d "C:\projectwater"
+cd /d "C:\projectwater\projectwater mqtt"
 
 REM Check if Laravel exists
 if not exist "artisan" (

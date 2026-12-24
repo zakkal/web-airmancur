@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎵 Visual Choreography Editor V2 - 11 × 16 = 176CH</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            color: #333;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+        }
+        h1 { color: #667eea; margin-bottom: 10px; }
+        .info { background: #f0f0f0; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        .controls input {
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            width: 100px;
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            color: white;
+        }
+        .btn-save { background: #10b981; }
+        .btn-clear { background: #ef4444; }
+        .btn-reset { background: #f59e0b; }
+        .decoder-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        .decoder-card {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            border: 2px solid #e5e7eb;
+        }
+        .decoder-header {
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+        .channel-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 5px;
+        }
+        .channel-btn {
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            background: white;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .channel-btn.active {
+            background: #10b981;
+            color: white;
+            border-color: #059669;
+        }
+        .timeline {
+            background: #1f2937;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        .timeline h2 {
+            color: white;
+            margin-bottom: 15px;
+        }
+        .keyframe {
+            background: #374151;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .keyframe-time {
+            font-size: 20px;
+            font-weight: bold;
+            color: #10b981;
+        }
+        .keyframe-delete {
+            background: #ef4444;
+            border: none;
+            padding: 5px 15px;
+            border-radius: 5px;
+            color: white;
+            cursor: pointer;
+        }
+        .empty {
+            color: #9ca3af;
+            text-align: center;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎵 Visual Choreography Editor V2</h1>
+        <div class="info">
+            <strong>11 Decoders × 16 Channels = 176 Total</strong><br>
+            ESP32 IP: <strong>192.168.43.51</strong> | 
+            Status: <span id="status" style="color: red;">Disconnected</span><br>
+            Active: <strong><span id="activeCount">0</span></strong> | 
+            Keyframes: <strong><span id="keyframeCount">0</span></strong>
+        </div>
+
+        <div class="controls">
+            <label>Start (s): <input type="number" id="timeStart" value="0" step="0.5"></label>
+            <label>End (s): <input type="number" id="timeEnd" value="5" step="0.5"></label>
+            <button class="btn btn-save" onclick="saveKeyframe()">💾 SAVE Keyframe</button>
+            <button class="btn btn-clear" onclick="clearAll()">🗑️ Clear All</button>
+            <button class="btn btn-reset" onclick="resetESP32()">🧹 Reset ESP32</button>
+        </div>
+
+        <div class="controls" style="border-top: 2px solid #ddd; padding-top: 15px; margin-top: 10px;">
+            <button class="btn" style="background: #3b82f6;" onclick="saveProjectToFile()">💾 SAVE PROJECT</button>
+            <button class="btn" style="background: #8b5cf6;" onclick="document.getElementById('fileInput').click()">📂 LOAD PROJECT</button>
+            <input type="file" id="fileInput" accept=".json" style="display: none;" onchange="loadProjectFromFile(event)">
+            <button class="btn" style="background: #ec4899;" onclick="generatePHP()">📋 GENERATE PHP</button>
+        </div>
+
+        <div class="decoder-grid" id="decoderGrid"></div>
+
+        <div class="timeline">
+            <h2>📋 Timeline (Keyframes)</h2>
+            <div id="keyframeList">
+                <div class="empty">No keyframes yet. Set channels → Enter time → Click SAVE</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ESP32_IP = '192.168.43.51';
+        let channelState = Array(176).fill(false);
+        let keyframes = [];
+        let connected = false;
+
+        // Initialize
+        function init() {
+            createDecoders();
+            updateStatus();
+            checkConnection();
+            setInterval(checkConnection, 5000);
+        }
+
+        // Create decoder cards
+        function createDecoders() {
+            const grid = document.getElementById('decoderGrid');
+            for (let d = 1; d <= 11; d++) {
+                const card = document.createElement('div');
+                card.className = 'decoder-card';
+                
+                const header = document.createElement('div');
+                header.className = 'decoder-header';
+                header.textContent = `Decoder ${d}`;
+                card.appendChild(header);
+
+                const channelGrid = document.createElement('div');
+                channelGrid.className = 'channel-grid';
+                
+                for (let ch = 1; ch <= 16; ch++) {
+                    const index = (d - 1) * 16 + (ch - 1);
+                    const btn = document.createElement('button');
+                    btn.className = 'channel-btn';
+                    btn.textContent = `CH${ch}`;
+                    btn.id = `ch-${index}`;
+                    btn.onclick = () => toggleChannel(index);
+                    channelGrid.appendChild(btn);
+                }
+                
+                card.appendChild(channelGrid);
+                grid.appendChild(card);
+            }
+        }
+
+        // Toggle channel
+        function toggleChannel(index) {
+            channelState[index] = !channelState[index];
+            updateChannelUI(index);
+            sendToESP32(index, channelState[index]);
+            updateStatus();
+        }
+
+        // Update UI
+        function updateChannelUI(index) {
+            const btn = document.getElementById(`ch-${index}`);
+            if (btn) {
+                if (channelState[index]) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            }
+        }
+
+        // Update status
+        function updateStatus() {
+            const active = channelState.filter(c => c).length;
+            document.getElementById('activeCount').textContent = active;
+            document.getElementById('keyframeCount').textContent = keyframes.length;
+        }
+
+        // Check connection
+        async function checkConnection() {
+            try {
+                await fetch(`http://${ESP32_IP}/status`, { mode: 'no-cors' });
+                connected = true;
+                document.getElementById('status').textContent = 'Connected';
+                document.getElementById('status').style.color = 'green';
+            } catch {
+                connected = false;
+                document.getElementById('status').textContent = 'Offline';
+                document.getElementById('status').style.color = 'red';
+            }
+        }
+
+        // Send to ESP32
+        async function sendToESP32(index, state) {
+            if (!connected) return;
+            const addr = index + 1;
+            const val = state ? 255 : 0;
+            try {
+                await fetch(`http://${ESP32_IP}/dmx?addr=${addr}&val=${val}`, { mode: 'no-cors' });
+                console.log(`DMX ${addr} = ${val}`);
+            } catch (err) {
+                console.error('Send error:', err);
+            }
+        }
+
+        // Reset ESP32
+        async function resetESP32() {
+            if (!confirm('Clear ALL DMX channels on ESP32?')) return;
+            try {
+                await fetch(`http://${ESP32_IP}/clearall`, { mode: 'no-cors' });
+                for (let i = 0; i < 176; i++) {
+                    channelState[i] = false;
+                    updateChannelUI(i);
+                }
+                updateStatus();
+                alert('✅ ESP32 Reset Complete!');
+            } catch (err) {
+                alert('❌ Reset failed. Check connection.');
+            }
+        }
+
+        // Save keyframe
+        function saveKeyframe() {
+            const start = parseFloat(document.getElementById('timeStart').value);
+            const end = parseFloat(document.getElementById('timeEnd').value);
+            
+            if (isNaN(start) || start < 0) {
+                alert('Invalid start time!');
+                return;
+            }
+            
+            if (isNaN(end) || end <= start) {
+                alert('End time must be greater than start time!');
+                return;
+            }
+
+            const snapshot = [...channelState];
+            keyframes.push({ start, end, channels: snapshot });
+            keyframes.sort((a, b) => a.start - b.start);
+
+            renderKeyframes();
+            updateStatus();
+            
+            const active = snapshot.filter(c => c).length;
+            alert(`✅ Saved: ${start}s → ${end}s (${active} channels)`);
+            
+            document.getElementById('timeStart').value = end;
+            document.getElementById('timeEnd').value = end + 5;
+        }
+
+        // Render keyframes
+        function renderKeyframes() {
+            const list = document.getElementById('keyframeList');
+            
+            if (keyframes.length === 0) {
+                list.innerHTML = '<div class="empty">No keyframes yet. Set channels → Enter time → Click SAVE</div>';
+                return;
+            }
+
+            list.innerHTML = '';
+            keyframes.forEach((kf, index) => {
+                const active = kf.channels.filter(c => c).length;
+                const duration = (kf.end - kf.start).toFixed(1);
+                
+                const div = document.createElement('div');
+                div.className = 'keyframe';
+                div.innerHTML = `
+                    <div>
+                        <span class="keyframe-time">${kf.start}s → ${kf.end}s</span>
+                        <span style="margin-left: 15px; opacity: 0.8;">${active} channels × ${duration}s</span>
+                    </div>
+                    <div>
+                        <button class="keyframe-delete" style="background: #3b82f6; margin-right: 5px;" onclick="loadKeyframeToEditor(${index})">📝 Load</button>
+                        <button class="keyframe-delete" onclick="deleteKeyframe(${index})">🗑️ Delete</button>
+                    </div>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        // Load keyframe to editor
+        function loadKeyframeToEditor(index) {
+            if (index < 0 || index >= keyframes.length) return;
+            
+            const kf = keyframes[index];
+            
+            // Load channels
+            if (kf.channels && kf.channels.length === 176) {
+                for (let i = 0; i < 176; i++) {
+                    channelState[i] = kf.channels[i];
+                    updateChannelUI(i);
+                    // Send to ESP32 hardware!
+                    sendToESP32(i, channelState[i]);
+                }
+            }
+            
+            // Load timing
+            document.getElementById('timeStart').value = kf.start;
+            document.getElementById('timeEnd').value = kf.end;
+            
+            updateStatus();
+            alert(`✅ Loaded keyframe ${index + 1} to editor & hardware!\nYou can now edit and save as new keyframe.`);
+        }
+
+        // Delete keyframe
+        function deleteKeyframe(index) {
+            if (confirm(`Delete keyframe ${keyframes[index].start}s → ${keyframes[index].end}s?`)) {
+                keyframes.splice(index, 1);
+                renderKeyframes();
+                updateStatus();
+            }
+        }
+
+        // Clear all
+        function clearAll() {
+            if (confirm('Clear all channels AND keyframes?')) {
+                for (let i = 0; i < 176; i++) {
+                    channelState[i] = false;
+                    updateChannelUI(i);
+                    sendToESP32(i, false);
+                }
+                keyframes = [];
+                renderKeyframes();
+                updateStatus();
+            }
+        }
+
+        // ===== SAVE PROJECT TO FILE =====
+        function saveProjectToFile() {
+            if (keyframes.length === 0) {
+                alert('⚠️ No keyframes to save!');
+                return;
+            }
+
+            const project = {
+                version: "1.0",
+                created: new Date().toISOString(),
+                totalChannels: 176,
+                decoders: 11,
+                channelsPerDecoder: 16,
+                keyframes: keyframes
+            };
+
+            const json = JSON.stringify(project, null, 2);
+            const blob = new Blob([json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `choreography_${Date.now()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            alert(`✅ Project saved!\n${keyframes.length} keyframes exported to JSON file.`);
+        }
+
+        // ===== LOAD PROJECT FROM FILE =====
+        function loadProjectFromFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const project = JSON.parse(e.target.result);
+                    
+                    // Validate
+                    if (!project.keyframes || !Array.isArray(project.keyframes)) {
+                        throw new Error('Invalid project format');
+                    }
+
+                    // Load keyframes
+                    keyframes = project.keyframes;
+                    
+                    // Clear current state
+                    for (let i = 0; i < 176; i++) {
+                        channelState[i] = false;
+                        updateChannelUI(i);
+                    }
+
+                    // Load first keyframe channels to UI
+                    if (keyframes.length > 0) {
+                        const firstKeyframe = keyframes[0];
+                        if (firstKeyframe.channels && firstKeyframe.channels.length === 176) {
+                            for (let i = 0; i < 176; i++) {
+                                channelState[i] = firstKeyframe.channels[i];
+                                updateChannelUI(i);
+                                // Send to ESP32 hardware!
+                                sendToESP32(i, channelState[i]);
+                            }
+                        }
+                    }
+
+                    renderKeyframes();
+                    updateStatus();
+                    
+                    alert(`✅ Project loaded!\n${keyframes.length} keyframes imported.\nFirst keyframe channels loaded to editor & hardware.`);
+                } catch (err) {
+                    alert('❌ Failed to load project!\n' + err.message);
+                }
+            };
+            reader.readAsText(file);
+            
+            // Reset input
+            event.target.value = '';
+        }
+
+        // ===== GENERATE PHP CODE =====
+        function generatePHP() {
+            if (keyframes.length === 0) {
+                alert('⚠️ No keyframes to generate!');
+                return;
+            }
+
+            // Calculate total duration
+            const maxTime = Math.max(...keyframes.map(kf => kf.end));
+            const duration = Math.ceil(maxTime);
+
+            let phpCode = `<?php
+// Auto-generated Choreography
+// Generated: ${new Date().toLocaleString()}
+// Duration: ${duration} seconds
+// Keyframes: ${keyframes.length}
+
+$showData = [
+    'duration' => ${duration},
+    'steps' => [
+`;
+
+            keyframes.forEach(kf => {
+                const channels = kf.channels.map(c => c ? 255 : 0);
+                phpCode += `        ['time' => ${kf.start}, 'channels' => [${channels.join(',')}]],\n`;
+                phpCode += `        ['time' => ${kf.end}, 'channels' => [${channels.join(',')}]],\n`;
+            });
+
+            phpCode += `    ]
+];
+
+// Generate .h file
+$output = "// Auto-generated\\n";
+$output .= "const int show3StepCount = " . count($showData['steps']) . ";\\n\\n";
+$output .= "const ShowStep show3Steps[] PROGMEM = {\\n";
+
+foreach ($showData['steps'] as $step) {
+    $time = $step['time'] * 1000; // Convert to milliseconds
+    $output .= "  {" . $time . ", {" . implode(',', $step['channels']) . "}},\\n";
+}
+
+$output .= "};\\n";
+
+file_put_contents('standalone_11DECODER_16CH/show3_data.h', $output);
+echo "✅ Generated: show3_data.h\\n";
+echo "Duration: " . $showData['duration'] . " seconds\\n";
+echo "Steps: " . count($showData['steps']) . "\\n";
+?>`;
+
+            // Copy to clipboard
+            navigator.clipboard.writeText(phpCode).then(() => {
+                alert(`✅ PHP code copied to clipboard!
+
+NEXT STEPS:
+1. Paste into: generate_show3_custom.php
+2. Run: php generate_show3_custom.php
+3. Upload firmware to ESP32
+4. Test: http://192.168.43.51/start3
+
+Duration: ${duration}s | Steps: ${keyframes.length * 2}`);
+            }).catch(() => {
+                // Fallback: Show in alert
+                prompt('Copy this PHP code:', phpCode);
+            });
+        }
+
+        // Initialize on load
+        window.onload = init;
+    </script>
+</body>
+</html>

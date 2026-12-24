@@ -1,0 +1,95 @@
+════════════════════════════════════════════════════════════════
+                    SHOW 4 VISUAL TIMELINE
+         Duration: 2:14 (134s) | Music: 003.mp3
+════════════════════════════════════════════════════════════════
+
+PHASE 1: SILENT INTRO (0-7s)
+┌────────────────────────────────────────┐
+│  0s                                 7s │
+│  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  │  ALL OFF
+│  [.....................]                │  (Build tension)
+└────────────────────────────────────────┘
+
+PHASE 2: RANDOM BURST START (7-24s)
+┌────────────────────────────────────────┐
+│  7s    9s   11s  13s  15s  17s  19s    │
+│  ███   ███  ███  ███  ███  ███  ███    │  3 channels ON
+│  ░░░   ░░░  ░░░  ░░░  ░░░  ░░░  ░░░    │  setiap 2 detik
+│   |     |    |    |    |    |    |     │
+│  21s  23s                              │
+│  ███  ███                              │
+│  ░░░  ░░░                           24s│
+└────────────────────────────────────────┘
+   Random channels (tidak berurutan):
+   • 7s:  CH7, CH16, CH19
+   • 9s:  +CH8, CH12, CH23
+   • 11s: +CH11, CH17, CH25
+   etc... (total ~27 channels active)
+
+PHASE 3: RANDOM FILL COMPLETE (24-124s = 100s)
+┌────────────────────────────────────────┐
+│ 24s               ...            124s  │
+│ █████████████████████████████████████  │  Fast random fill
+│ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓  │  150ms per channel
+│ ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒  │  
+│ [============================>]  FULL  │  All 30 channels ON
+└────────────────────────────────────────┘
+   Remaining channels fill up quickly
+   Result: ALL 30 channels ACTIVE
+
+PHASE 4: FINALE CHASE (124-134s = 10s)
+┌────────────────────────────────────────┐
+│ FORWARD WAVE (124-129s = 5s)           │
+│ 1→→→→→→→→→→→→→→→→→→→→→→→→→→→→→→30 │
+│ █▓▒░░░░░░░░░░░░░░░░░░░░░░░░░░░         │  Wave moving →
+│                                         │  166ms per channel
+├─────────────────────────────────────────┤
+│ BACKWARD WAVE (129-134s = 5s)          │
+│ 30←←←←←←←←←←←←←←←←←←←←←←←←←←←←←1  │
+│ ░░░░░░░░░░░░░░░░░░░░░░░░░░░░▒▓█         │  Wave moving ←
+│                                         │  166ms per channel
+└────────────────────────────────────────┘
+
+ENDING (134s)
+┌────────────────────────────────────────┐
+│ 134s                                    │
+│ ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  │  ALL OFF
+│ [FINISH]                                │  Clean finish
+└────────────────────────────────────────┘
+
+════════════════════════════════════════════════════════════════
+                      CHANNEL LEGEND
+════════════════════════════════════════════════════════════════
+█ = Full brightness (255)
+▓ = Active channel
+▒ = Transitioning
+░ = OFF (0)
+→ = Direction of movement
+════════════════════════════════════════════════════════════════
+
+VISUAL EFFECT DESCRIPTION:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+👁️  Audience Perspective:
+
+0-7s:    😶 Dark... tension building...
+7-24s:   😲 Random pops! Sporadic bursts! Exciting!
+24-124s: 🤩 CHAOS! Everything lighting up fast!
+124-129s: 😍 Beautiful wave sweeping forward...
+129-134s: 😮 ...and back! Satisfying!
+134s:    👏 Clean finish! Applause!
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+TIMING ACCURACY:
+• Uses millisecond precision (ms)
+• Total steps: 75 keyframes
+• Memory efficient: Only state changes stored
+• Smooth transitions between phases
+
+MUSIC SYNC:
+003.mp3 plays automatically when Show 4 starts
+Duration matched perfectly to choreography
+
+════════════════════════════════════════════════════════════════
+                     READY TO DEPLOY! ✅
+════════════════════════════════════════════════════════════════

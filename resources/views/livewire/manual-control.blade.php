@@ -1,126 +1,46 @@
-<?php
-
-use Livewire\Component;
-use App\Models\LedState;
-use App\Models\PumpState;
-use App\Models\ColorPreset;
-use App\Models\ActivityLog;
-use App\Services\Esp32Service;
-
-new class extends Component
-{
-    public $red = 0;
-    public $green = 0;
-    public $blue = 0;
-    public $brightness = 100;
-    public $ledOn = false;
-
-    public $pump1Speed = 0;
-    public $pump2Speed = 0;
-    public $pump3Speed = 0;
-    public $pump1On = false;
-    public $pump2On = false;
-    public $pump3On = false;
-
-    public $colorPresets;
-
-    public function mount()
-    {
-        $ledState = LedState::first();
-        if ($ledState) {
-            $this->red = $ledState->red;
-            $this->green = $ledState->green;
-            $this->blue = $ledState->blue;
-            $this->brightness = $ledState->brightness;
-            $this->ledOn = $ledState->is_on;
-        }
-
-        $this->colorPresets = ColorPreset::all();
-    }
-
-    public function toggleLed()
-    {
-        $this->ledOn = !$this->ledOn;
-        $this->updateLed();
-    }
-
-    public function setQuickColor($r, $g, $b)
-    {
-        $this->red = $r;
-        $this->green = $g;
-        $this->blue = $b;
-        $this->ledOn = true;
-        $this->updateLed();
-    }
-
-    public function updateLed()
-    {
-        $esp32Service = app(Esp32Service::class);
-        
-        if ($this->ledOn) {
-            $esp32Service->setColor($this->red, $this->green, $this->blue);
-            $esp32Service->setBrightness($this->brightness);
-        } else {
-            $esp32Service->setColor(0, 0, 0);
-        }
-
-        LedState::updateOrCreate(
-            ['id' => 1],
-            [
-                'red' => $this->red,
-                'green' => $this->green,
-                'blue' => $this->blue,
-                'brightness' => $this->brightness,
-                'is_on' => $this->ledOn,
-            ]
-        );
-
-        ActivityLog::create([
-            'action' => 'LED Control',
-            'description' => "LED set to RGB({$this->red}, {$this->green}, {$this->blue}), Brightness: {$this->brightness}%",
-            'ip_address' => request()->ip(),
-        ]);
-    }
-
-    public function controlPump($pumpNumber, $speed, $isOn)
-    {
-        $esp32Service = app(Esp32Service::class);
-        $esp32Service->controlPump($pumpNumber, $isOn ? $speed : 0);
-
-        PumpState::updateOrCreate(
-            ['pump_number' => $pumpNumber],
-            ['speed' => $speed, 'is_on' => $isOn]
-        );
-
-        ActivityLog::create([
-            'action' => 'Pump Control',
-            'description' => "Pump {$pumpNumber} set to " . ($isOn ? "{$speed}%" : "OFF"),
-            'ip_address' => request()->ip(),
-        ]);
-    }
-
-    public function updatePump1()
-    {
-        $this->controlPump(1, $this->pump1Speed, $this->pump1On);
-    }
-
-    public function updatePump2()
-    {
-        $this->controlPump(2, $this->pump2Speed, $this->pump2On);
-    }
-
-    public function updatePump3()
-    {
-        $this->controlPump(3, $this->pump3Speed, $this->pump3On);
-    }
-};
-?>
-
 <div class="space-y-6">
     <!-- Header -->
     <div class="mb-8">
         <h2 class="text-3xl font-bold text-gray-900 mb-2">Manual Control</h2>
         <p class="text-gray-600">Direct control of LED lights, effects, and water pumps</p>
+    </div>
+
+    <!-- Decoder & Channel Selection -->
+    <div class="bg-gradient-to-r from-cyan-500 to-blue-600 rounded-lg shadow-md p-6 mb-6">
+        <h3 class="text-lg font-semibold text-white mb-4">🎯 Target Selection</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Decoder Selection -->
+            <div>
+                <label class="block text-sm font-medium text-white mb-2">Decoder</label>
+                <select wire:model.live="selectedDecoderId" class="w-full px-4 py-2 border rounded-lg bg-white focus:ring-2 focus:ring-cyan-300">
+                    <option value="">Select Decoder...</option>
+                    @foreach($decoders as $decoder)
+                        <option value="{{ $decoder->id }}">Decoder {{ $decoder->id }} ({{ $decoder->name }})</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <!-- Channel Selection -->
+            <div>
+                <label class="block text-sm font-medium text-white mb-2">Channel</label>
+                <select wire:model.live="selectedChannelId" class="w-full px-4 py-2 border rounded-lg bg-white focus:ring-2 focus:ring-cyan-300" {{ !$selectedDecoderId ? 'disabled' : '' }}>
+                    <option value="">Select Channel...</option>
+                    @foreach($channels as $channel)
+                        <option value="{{ $channel->id }}">Channel {{ $channel->channel_number }} - {{ $channel->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+        </div>
+        
+        @if($selectedDecoderId && $selectedChannelId)
+            <div class="mt-4 px-4 py-2 bg-white/20 rounded-lg text-white text-sm">
+                ✅ Target: <strong>Decoder {{ $selectedDecoderId }}</strong> → <strong>Channel {{ $selectedChannelId }}</strong>
+            </div>
+        @else
+            <div class="mt-4 px-4 py-2 bg-yellow-500/30 rounded-lg text-white text-sm">
+                ⚠️ Please select decoder and channel to control lights
+            </div>
+        @endif
     </div>
 
     <!-- Flash Messages -->
@@ -137,51 +57,6 @@ new class extends Component
     @endif
 
     <!-- Direct ESP32 Control (Fast Mode) -->
-    <script>
-        // Use ESP32_IP from layout.app.blade.php (already declared)
-        
-        // Fast direct control - bypass Laravel
-        function quickControl(action) {
-            const url = `http://${ESP32_IP}/api/${action}`;
-            fetch(url, { method: 'POST', mode: 'no-cors' })
-                .catch(err => console.log('ESP32 command sent'));
-        }
-        
-        function quickEffect(effectId) {
-            const url = `http://${ESP32_IP}/api/effect/start`;
-            fetch(url, {
-                method: 'POST',
-                mode: 'no-cors',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({effect: effectId})
-            }).catch(err => console.log('Effect sent'));
-        }
-        
-        function quickStop() {
-            quickControl('effect/stop');
-        }
-        
-        function setSpeed(speed) {
-            const url = `http://${ESP32_IP}/api/effect/speed`;
-            fetch(url, {
-                method: 'POST',
-                mode: 'no-cors',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({speed: parseInt(speed)})
-            }).catch(err => console.log('Speed set'));
-        }
-        
-        function setBright(brightness) {
-            const url = `http://${ESP32_IP}/api/effect/brightness`;
-            fetch(url, {
-                method: 'POST',
-                mode: 'no-cors',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({brightness: parseInt(brightness)})
-            }).catch(err => console.log('Brightness set'));
-        }
-    </script>
-
     <!-- Effects Control Panel -->
     <div class="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
         <div class="flex items-center justify-between mb-6">
@@ -192,7 +67,7 @@ new class extends Component
         </div>
 
         <!-- Effect Selection Grid -->
-        <div class="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-2 mb-6">
+        <div class="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-10 gap-2 mb-6">
             <button wire:click="$set('selectedEffect', 1)" class="px-4 py-3 rounded-lg border-2 text-sm font-medium transition cursor-pointer {{ $selectedEffect == 1 ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-gray-700 hover:border-blue-400' }}">
                 Rainbow
             </button>
@@ -220,6 +95,9 @@ new class extends Component
             <button wire:click="$set('selectedEffect', 9)" class="px-4 py-3 rounded-lg border-2 text-sm font-medium transition cursor-pointer {{ $selectedEffect == 9 ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-gray-700 hover:border-blue-400' }}">
                 Police
             </button>
+            <button wire:click="$set('selectedEffect', 10)" class="px-4 py-3 rounded-lg border-2 text-sm font-medium transition cursor-pointer {{ $selectedEffect == 10 ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-gray-700 hover:border-blue-400' }}">
+                Pump Chase
+            </button>
         </div>
 
         <!-- Effect Controls -->
@@ -228,11 +106,11 @@ new class extends Component
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-2 flex items-center justify-between">
                     <span>Effect Speed</span>
-                    <span class="font-mono text-sm text-gray-900" id="speedDisplay">{{ $effectSpeed }}%</span>
+                    <span class="font-mono text-sm text-gray-900">{{ $effectSpeed }}%</span>
                 </label>
                 <input type="range" 
                     wire:model.live="effectSpeed" 
-                    oninput="setSpeed(this.value); document.getElementById('speedDisplay').textContent = this.value + '%';"
+                    wire:change="updateEffectSpeed"
                     min="1" max="100" 
                     class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
                 <div class="flex justify-between text-xs text-gray-500 mt-1">
@@ -245,11 +123,11 @@ new class extends Component
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-2 flex items-center justify-between">
                     <span>Master Brightness</span>
-                    <span class="font-mono text-sm text-gray-900" id="brightDisplay">{{ $masterBrightness }}%</span>
+                    <span class="font-mono text-sm text-gray-900">{{ $masterBrightness }}%</span>
                 </label>
                 <input type="range" 
                     wire:model.live="masterBrightness" 
-                    oninput="setBright(this.value); document.getElementById('brightDisplay').textContent = this.value + '%';"
+                    wire:change="updateMasterBrightness"
                     min="0" max="100" 
                     class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
                 <div class="flex justify-between text-xs text-gray-500 mt-1">
@@ -260,17 +138,17 @@ new class extends Component
 
             <!-- Control Buttons -->
             <div class="flex items-end gap-3">
-                <button onclick="quickEffect({{ $selectedEffect }}); @this.set('effectRunning', true);" class="flex-1 px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg transition cursor-pointer">
+                <button wire:click="startEffect" class="flex-1 px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg transition cursor-pointer">
                     START
                 </button>
-                <button onclick="quickStop(); @this.set('effectRunning', false);" class="flex-1 px-6 py-3 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition cursor-pointer">
+                <button wire:click="stopEffect" class="flex-1 px-6 py-3 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition cursor-pointer">
                     STOP
                 </button>
             </div>
         </div>
 
         <div class="text-xs text-gray-500 bg-gray-50 p-3 rounded-lg border border-gray-200">
-            <strong>Tip:</strong> Select an effect above, adjust speed and brightness, then click START to begin the animation.
+            <strong>Tip:</strong> Select decoder & channel first, then select an effect, adjust speed and brightness, and click START.
         </div>
     </div>
 

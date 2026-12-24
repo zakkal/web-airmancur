@@ -1,0 +1,60 @@
+CHANNEL MAPPING - DECODER 30 CHANNEL
+=====================================
+Test Date: __________
+Decoder Model: __________
+
+INSTRUKSI:
+1. Buka Sunlite Easy View
+2. Geser slider Ch 1 dari 0 ke 255
+3. Lihat apa yang nyala di air mancur (pompa? LED? posisi mana?)
+4. Tulis di kolom "Fungsi" dan "Lokasi"
+5. Ulangi untuk Ch 2 sampai Ch 30
+
+HASIL TEST:
+-----------
+
+Ch 1  = Fungsi: ____________  Lokasi: ____________
+Ch 2  = Fungsi: ____________  Lokasi: ____________
+Ch 3  = Fungsi: ____________  Lokasi: ____________
+Ch 4  = Fungsi: ____________  Lokasi: ____________
+Ch 5  = Fungsi: ____________  Lokasi: ____________
+Ch 6  = Fungsi: ____________  Lokasi: ____________
+Ch 7  = Fungsi: ____________  Lokasi: ____________
+Ch 8  = Fungsi: ____________  Lokasi: ____________
+Ch 9  = Fungsi: ____________  Lokasi: ____________
+Ch 10 = Fungsi: ____________  Lokasi: ____________
+Ch 11 = Fungsi: ____________  Lokasi: ____________
+Ch 12 = Fungsi: ____________  Lokasi: ____________
+Ch 13 = Fungsi: ____________  Lokasi: ____________
+Ch 14 = Fungsi: ____________  Lokasi: ____________
+Ch 15 = Fungsi: ____________  Lokasi: ____________
+Ch 16 = Fungsi: ____________  Lokasi: ____________
+Ch 17 = Fungsi: ____________  Lokasi: ____________
+Ch 18 = Fungsi: ____________  Lokasi: ____________
+Ch 19 = Fungsi: ____________  Lokasi: ____________
+Ch 20 = Fungsi: ____________  Lokasi: ____________
+Ch 21 = Fungsi: ____________  Lokasi: ____________
+Ch 22 = Fungsi: ____________  Lokasi: ____________
+Ch 23 = Fungsi: ____________  Lokasi: ____________
+Ch 24 = Fungsi: ____________  Lokasi: ____________
+Ch 25 = Fungsi: ____________  Lokasi: ____________
+Ch 26 = Fungsi: ____________  Lokasi: ____________
+Ch 27 = Fungsi: ____________  Lokasi: ____________
+Ch 28 = Fungsi: ____________  Lokasi: ____________
+Ch 29 = Fungsi: ____________  Lokasi: ____________
+Ch 30 = Fungsi: ____________  Lokasi: ____________
+
+CONTOH ISI:
+-----------
+Ch 1  = Fungsi: Pompa     Lokasi: Tengah
+Ch 2  = Fungsi: Pompa     Lokasi: Kiri depan
+Ch 3  = Fungsi: Pompa     Lokasi: Kanan depan
+...
+Ch 11 = Fungsi: LED Red   Lokasi: Group 1
+Ch 12 = Fungsi: LED Green Lokasi: Group 1
+Ch 13 = Fungsi: LED Blue  Lokasi: Group 1
+...
+
+CATATAN:
+- Simpan file ini untuk referensi nanti
+- Nanti butuh waktu bikin scene di Sunlite

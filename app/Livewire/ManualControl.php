@@ -11,6 +11,10 @@ use Livewire\Component;
 
 class ManualControl extends Component
 {
+    // NEW: Decoder & Channel Selection
+    public $selectedDecoderId = 1;
+    public $selectedChannelId = 1;
+    
     public $red = 0;
 
     public $green = 0;
@@ -98,10 +102,25 @@ class ManualControl extends Component
         $esp32Service = app(Esp32Service::class);
 
         if ($this->ledOn) {
-            $esp32Service->setColor($this->red, $this->green, $this->blue);
-            $esp32Service->setBrightness($this->brightness);
+            // NEW: Get decoder and channel info
+            $decoder = \App\Models\Decoder::find($this->selectedDecoderId);
+            $channel = \App\Models\DecoderChannel::find($this->selectedChannelId);
+            
+            if (!$decoder || !$channel) {
+                session()->flash('error', 'Please select decoder and channel!');
+                return;
+            }
+            
+            // Send RGB color with decoder+channel
+            $esp32Service->setColor($this->red, $this->green, $this->blue, $decoder->id, $channel->channel_number);
         } else {
-            $esp32Service->setColor(0, 0, 0);
+            // Turn off channel
+            $channel = \App\Models\DecoderChannel::find($this->selectedChannelId);
+            if ($channel) {
+                $decoder = \App\Models\Decoder::find($this->selectedDecoderId);
+                // Send black (off) color
+                $esp32Service->setColor(0, 0, 0, $decoder->id, $channel->channel_number);
+            }
         }
 
         LedState::updateOrCreate(
@@ -117,15 +136,24 @@ class ManualControl extends Component
 
         ActivityLog::create([
             'action' => 'LED Control',
-            'description' => "LED set to RGB({$this->red}, {$this->green}, {$this->blue}), Brightness: {$this->brightness}%",
+            'description' => "LED set to RGB({$this->red}, {$this->green}, {$this->blue}), Brightness: {$this->brightness}% on Decoder {$this->selectedDecoderId} Channel {$this->selectedChannelId}",
             'ip_address' => request()->ip(),
         ]);
     }
 
     public function controlPump($pumpNumber, $speed, $isOn)
     {
+        // NEW: Get decoder and channel for this pump
+        $decoder = \App\Models\Decoder::find($this->selectedDecoderId);
+        $channel = \App\Models\DecoderChannel::find($this->selectedChannelId);
+        
+        if (!$decoder || !$channel) {
+            session()->flash('error', 'Please select decoder and channel!');
+            return;
+        }
+        
         $esp32Service = app(Esp32Service::class);
-        $esp32Service->controlPump($pumpNumber, $isOn ? $speed : 0);
+        $esp32Service->controlPump($pumpNumber, $isOn ? $speed : 0, $decoder->id, $channel->channel_number);
 
         PumpState::updateOrCreate(
             ['pump_number' => $pumpNumber],
@@ -134,7 +162,7 @@ class ManualControl extends Component
 
         ActivityLog::create([
             'action' => 'Pump Control',
-            'description' => "Pump {$pumpNumber} set to ".($isOn ? "{$speed}%" : 'OFF'),
+            'description' => "Pump {$pumpNumber} set to ".($isOn ? "{$speed}%" : 'OFF')." on Decoder {$decoder->id} Channel {$channel->channel_number}",
             'ip_address' => request()->ip(),
         ]);
     }
@@ -160,20 +188,28 @@ class ManualControl extends Component
     {
         if ($this->selectedEffect == 0) {
             session()->flash('error', 'Please select an effect first!');
+            return;
+        }
 
+        // NEW: Get decoder and channel
+        $decoder = \App\Models\Decoder::find($this->selectedDecoderId);
+        $channel = \App\Models\DecoderChannel::find($this->selectedChannelId);
+        
+        if (!$decoder || !$channel) {
+            session()->flash('error', 'Please select decoder and channel!');
             return;
         }
 
         $esp32Service = app(Esp32Service::class);
-        $success = $esp32Service->startEffect($this->selectedEffect);
+        $success = $esp32Service->startEffect($this->selectedEffect, $decoder->id, $channel->channel_number);
 
         if ($success) {
             $this->effectRunning = true;
-            session()->flash('message', 'Effect started!');
+            session()->flash('message', "Effect {$this->selectedEffect} started on Decoder {$decoder->id} Channel {$channel->channel_number}!");
 
             ActivityLog::create([
                 'action' => 'Effect Started',
-                'description' => "Effect {$this->selectedEffect} started",
+                'description' => "Effect {$this->selectedEffect} started on Decoder {$decoder->id} Channel {$channel->channel_number}",
                 'ip_address' => request()->ip(),
             ]);
         } else {
@@ -230,8 +266,26 @@ class ManualControl extends Component
         ]);
     }
 
+    // Get channels for selected decoder
+    public function getChannelsForDecoder()
+    {
+        if (!$this->selectedDecoderId) {
+            return [];
+        }
+        
+        return \App\Models\DecoderChannel::where('decoder_id', $this->selectedDecoderId)
+            ->orderBy('channel_number')
+            ->get();
+    }
+
     public function render()
     {
-        return view('livewire.manual-control');
+        $decoders = \App\Models\Decoder::orderBy('id')->get();
+        $channels = $this->getChannelsForDecoder();
+        
+        return view('livewire.manual-control', [
+            'decoders' => $decoders,
+            'channels' => $channels,
+        ]);
     }
 }

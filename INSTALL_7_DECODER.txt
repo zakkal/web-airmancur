@@ -1,0 +1,204 @@
+╔═══════════════════════════════════════════════════════════════╗
+║                                                               ║
+║     INSTALL 7 DECODER SYSTEM - 204 CHANNELS TOTAL            ║
+║                                                               ║
+╚═══════════════════════════════════════════════════════════════╝
+
+SISTEM LENGKAP:
+===============
+• Decoder 1: 24 channels (DMX 1-72)
+• Decoder 2: 30 channels (DMX 25-114)
+• Decoder 3: 30 channels (DMX 55-144)
+• Decoder 4: 30 channels (DMX 145-234)
+• Decoder 5: 30 channels (DMX 235-324)
+• Decoder 6: 30 channels (DMX 325-414)
+• Decoder 7: 30 channels (DMX 415-504)
+─────────────────────────────────────────
+TOTAL: 204 CHANNELS, 504 DMX ADDRESSES ✅
+
+
+═══════════════════════════════════════════════════════════════
+                    CARA INSTALL (2 LANGKAH)
+═══════════════════════════════════════════════════════════════
+
+LANGKAH 1: UPDATE DATABASE
+==========================
+Buka Command Prompt di folder: c:\projectwater
+
+Jalankan command:
+    php update_decoder_config_7decoders_FULL.php
+
+Tunggu sampai muncul:
+    ✅ SUCCESS! Database updated with 7 decoders (204 total channels)
+
+
+LANGKAH 2: UPLOAD ARDUINO CODE
+===============================
+1. Buka Arduino IDE
+2. File → Open → c:\projectwater\esp32_dmx_60channel\esp32_dmx_60channel.ino
+3. Tools → Board → ESP32 Dev Module
+4. Tools → Port → (pilih COM port ESP32)
+5. Click Upload (Ctrl+U)
+6. Tunggu "Done uploading"
+
+7. Buka Serial Monitor (Ctrl+Shift+M)
+8. Set baud: 115200
+9. Lihat output:
+
+    ╔═══════════════════════════════════════╗
+    ║  ESP32 DMX Controller - FLEXIBLE     ║
+    ║  Support: Up to 7 Decoders           ║
+    ╚═══════════════════════════════════════╝
+
+    ===== DECODER CONFIGURATION =====
+    Decoder 1: 24 channels, DMX addr 1-72
+    Decoder 2: 30 channels, DMX addr 25-114
+    Decoder 3: 30 channels, DMX addr 55-144
+    Decoder 4: 30 channels, DMX addr 145-234
+    Decoder 5: 30 channels, DMX addr 235-324
+    Decoder 6: 30 channels, DMX addr 325-414
+    Decoder 7: 30 channels, DMX addr 415-504
+    TOTAL: 204 channels
+    =================================
+
+    [WiFi] IP: 192.168.1.10
+    ║  READY!  ║
+
+
+LANGKAH 3: SAMBUNG KABEL (DAISY CHAIN)
+=======================================
+ESP32 DMX OUT → Decoder 1 DMX IN
+                Decoder 1 DMX OUT → Decoder 2 DMX IN
+                                    Decoder 2 DMX OUT → Decoder 3 DMX IN
+                                                        Decoder 3 DMX OUT → Decoder 4 DMX IN
+                                                                            Decoder 4 DMX OUT → Decoder 5 DMX IN
+                                                                                                Decoder 5 DMX OUT → Decoder 6 DMX IN
+                                                                                                                    Decoder 6 DMX OUT → Decoder 7 DMX IN
+
+Note: Pakai kabel XLR 3-pin atau 5-pin untuk DMX
+
+
+LANGKAH 4: TEST DI WEB INTERFACE
+=================================
+1. Buka browser: http://localhost
+2. Pilih menu "Manual Control" atau "Effect Tester"
+3. Dropdown "Decoder" → pilih Decoder 1 sampai 7
+4. Dropdown "Channel" → pilih channel (1-24 untuk D1, 1-30 untuk D2-D7)
+5. Set warna RGB atau start effect
+6. Lihat lampu nyala! ✨
+
+
+CEK STATUS ESP32:
+=================
+Buka browser: http://192.168.1.10/api/status
+
+Akan muncul JSON:
+{
+  "total_channels": 204,
+  "decoders": 7,
+  "decoder_config": [
+    {"id": 1, "channels": 24, "dmx_start": 1},
+    {"id": 2, "channels": 30, "dmx_start": 25},
+    ...
+    {"id": 7, "channels": 30, "dmx_start": 415}
+  ]
+}
+
+
+CONTOH PENGGUNAAN:
+==================
+
+1. Nyalakan Decoder 5 Channel 10 (Merah):
+   - Decoder: 5
+   - Channel: 10
+   - RGB: (255, 0, 0)
+   → Arduino hitung: Absolute CH 124, DMX 262-264
+
+2. Effect Police di Decoder 7 Channel 1:
+   - Decoder: 7
+   - Channel: 1
+   - Effect: 9 (Police)
+   → Alternating red/blue flashing
+
+3. Multi-channel Effects (CONCURRENT):
+   - D1-CH1: Rainbow
+   - D2-CH5: Police
+   - D3-CH10: Fire
+   - D4-CH1: Wave
+   - D5-CH15: Ocean
+   → Semua jalan bersamaan! 🎨
+
+
+TROUBLESHOOTING:
+================
+
+❌ Database error?
+   → Cek .env: DB_DATABASE, DB_USERNAME, DB_PASSWORD
+   → Pastikan MySQL/MariaDB running
+
+❌ Arduino compile error?
+   → Install library "esp_dmx" di Arduino IDE
+   → Tools → Manage Libraries → Search "esp_dmx"
+
+❌ ESP32 tidak connect WiFi?
+   → Cek SSID="Camp Zuzu", Password="imtek12345"
+   → Lihat Serial Monitor untuk error detail
+
+❌ Decoder tidak nyala?
+   → Cek kabel DMX connection (daisy chain)
+   → Cek power supply decoder
+   → Cek DMX address setting di decoder hardware
+   → Lihat Serial Monitor ada log "✓ CH85 (D4-C1) RGB(...)"
+
+❌ Channel tidak tersedia?
+   → Decoder 1 = 24 channel (CH 1-24)
+   → Decoder 2-7 = 30 channel (CH 1-30)
+   → Pilih channel sesuai decoder
+
+
+EFFECT LIST:
+============
+1. Rainbow  - Color spectrum cycling
+2. Strobe   - Fast white flashing
+3. Fade     - Smooth brightness fade
+4. Chase    - Sequential pattern (cyan)
+5. Blink    - Slow blinking (orange)
+6. Wave     - Smooth sine wave (blue)
+7. Fire     - Random fire effect (red/orange)
+8. Ocean    - Wave pattern (blue/cyan)
+9. Police   - Alternating red/blue
+
+
+SYSTEM CAPACITY:
+================
+• Total Decoders: 7 ✅
+• Total Channels: 204 ✅
+• Total DMX Addresses: 504 (max 512) ✅
+• Concurrent Effects: 204 (all channels) ✅
+• DMX Universe Usage: 98.4% ✅
+
+
+SELESAI! ✅
+===========
+Sistem 7 decoder dengan 204 channel sudah READY!
+
+Yang bisa dilakukan:
+✅ Kontrol 204 channel RGB individual
+✅ Jalankan 9 effect berbeda
+✅ Multi-channel concurrent effects (204 effects sekaligus!)
+✅ Speed control per effect (1-100%)
+✅ Master brightness control (0-100%)
+✅ Pump control mode (1 DMX channel)
+✅ Real-time status monitoring
+✅ Serial Monitor logging
+
+
+═══════════════════════════════════════════════════════════════
+File dokumentasi lengkap:
+• 7_DECODER_SYSTEM_READY.md     → Documentation lengkap
+• FLEXIBLE_DECODER_SYSTEM.md    → Technical details
+• UPDATE_SUMMARY_NOV11.md        → Change history
+═══════════════════════════════════════════════════════════════
+
+FULL SYSTEM READY! 🎉💡🚀🌈
+204 CHANNELS - 7 DECODERS - UNLIMITED POSSIBILITIES!

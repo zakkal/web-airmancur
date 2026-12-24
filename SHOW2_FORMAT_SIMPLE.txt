@@ -1,0 +1,104 @@
+================================================================================
+SHOW 2 - FORMAT CHOREOGRAPHY LENGKAP
+================================================================================
+Durasi: 3:14 (194 detik)
+Hardware: 11 Decoders x 16 Channels
+
+================================================================================
+TIMELINE SHOW 2
+================================================================================
+
+00:00 - 00:02: SILENCE
+- Semua decoder OFF
+
+00:02 - 00:13: LONCAT BARENGAN (11 detik)
+- Dec 1,2,3,4,6,7,8: Ch 1-16 ALL channels LONCAT
+- Dec 10: Ch 1-14 (Ch 15,16 OFF)
+- Pattern: ON 1s, Hold 0.5s, OFF 0.5s (cycle 2 detik)
+
+00:14 - 00:17: LONCAT SPECIAL (3 detik)
+- Dec 9: Ch 10, 13, 16, 8
+- Dec 11: Ch 4
+- Pattern: LONCAT per detik
+
+00:18 - 00:21: LONCAT + FADE MIX (3 detik)
+- Dec 1,2,3,8,10: LONCAT
+- Dec 9: Ch 9, 10, 13 (fade)
+- Dec 11: Ch 3, 4, 14 (fade)
+- Dec 8 Ch 16: Static ON
+
+00:22 - 00:27: ALTERNATING BOUNCE RUNNING (5 detik)
+- Cycle Ganjil: Dec 4→7→6 accumulative, MATI SEMUA (0.3s pause)
+- Cycle Genap: Dec 6→7→4 accumulative, MATI SEMUA (0.3s pause)
+- Speed: 0.04s per channel
+- Channels tetap ON sampai end cycle
+
+00:28 - 00:43: STATIC MIX (15 detik)
+- Dec 1: Ch 1-16 ALL (CRITICAL!)
+- Dec 2: Ch 1-16 ALL (CRITICAL!)
+- Dec 3: Ch 1-16 ALL (CRITICAL!)
+- Dec 8: Ch 1-16 ALL (CRITICAL!)
+- Dec 9: Ch 1, 2, 9
+- Dec 10: Ch 1, 15, 16
+- Dec 11: Ch 1, 2, 3, 6, 7, 12, 13
+
+00:53 - 01:00: BUILD UP (7 detik)
+- Dec 1,2: Ch 1-16 LONCAT (0.5s ON, 0.5s OFF)
+- At 01:00 add static:
+  * Dec 8 Ch 16
+  * Dec 11: Ch 14,15,16,1,2,4,5,6,7
+  * Dec 10: Ch 15,16,1,2
+
+01:00 - 01:10: TRIPLE RUNNING SEQUENTIAL (10 detik)
+- Running Mode: SEQUENTIAL (1 channel ON, others OFF)
+- Group 1: Dec 4,7,6
+- Group 2: Dec 1,2,3
+- Group 3: Dec 8,10
+- Dec 10: Ch 1→14 only (Ch 15,16 never run, always OFF)
+- Speed: ~0.1s per channel
+
+01:10 - 01:24: STATIC MIX (14 detik)
+- Dec 9: Ch 1, 7
+- Dec 10: Ch 15, 16
+- Dec 11: Ch 1, 2, 4, 5, 6, 7
+
+01:24 - 01:25: TRANSITION (1 detik)
+- Add: Dec 9 Ch 9, Dec 11 Ch 3, Dec 10 Ch 1
+
+01:25 - 01:35: LONCAT BLINK (10 detik)
+- Dec 1,2,3,8: Ch 1-16 ALL
+- Dec 10: Ch 2-14 (Ch 1,15,16 OFF)
+- Pattern: ON/OFF per 2 detik (blink)
+
+01:36 - 03:02: LOOP
+- Repeat dari 00:02 sampai 01:35 (93 second pattern)
+
+03:02 - 03:04: FINALE
+- Dec 1-9,11: Ch 1-16 ALL ON
+- Dec 10: Ch 2-14 ON (Ch 1,15,16 OFF)
+
+03:04: END (ALL OFF)
+
+================================================================================
+DECODER 10 SPECIAL RULES
+================================================================================
+
+LONCAT/STATIC (00:02-00:13): Ch 1-14 ON, Ch 15-16 OFF
+RUNNING (01:00-01:10): Ch 1→14 runs, Ch 15-16 never run (always OFF)
+STATIC (01:10-01:24): Ch 15-16 ON
+TRANSITION (01:24-01:25): Add Ch 1
+LONCAT BLINK (01:25-01:35): Ch 2-14 ON, Ch 1,15-16 OFF
+FINALE (03:02-03:04): Ch 2-14 ON, Ch 1,15-16 OFF
+
+================================================================================
+PATTERN TYPES
+================================================================================
+
+LONCAT = Air sampai atas, hold (1-2s cycle)
+TEMBAK = Nembak cepat rapid fire (0.2s cycle)
+BARENGAN = Simultaneous (semua ON bersamaan, bukan sequential)
+RUNNING ACCUMULATIVE = Previous channels stay ON
+RUNNING SEQUENTIAL = Only 1 channel ON, others OFF
+STATIC = Hold, tidak berubah
+
+================================================================================
