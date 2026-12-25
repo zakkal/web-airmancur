@@ -752,10 +752,10 @@
             // 4. AUDIO ENDED NATURALLY
             elem.addEventListener('ended', (e) => {
                 console.log(`✅ ${name} audio finished naturally`);
-                // Auto-stop ESP32 when audio ends
-                setTimeout(() => {
-                    directStopShow();
-                }, 500);
+                // ⚠️ REMOVED AUTO-STOP: Let timeout handle it instead
+                // Auto-stop can cause premature ending if audio has issues
+                // The setTimeout timeout will handle stopping at correct time
+                console.log(`ℹ️ ${name} ended event detected, but timeout will handle stop`);
             });
             
             // 5. AUDIO PLAYBACK STARTED

@@ -3,6 +3,7 @@
 // ================================
 // Pure JavaScript implementation
 // No backend dependency, works directly with ESP32
+// Version: 1.1 - Fixed isRunning not reset bug
 
 class AutoSequencer {
     constructor() {
@@ -24,6 +25,7 @@ class AutoSequencer {
     start() {
         if (this.isRunning) {
             console.warn('⚠️ Sequence already running!');
+            alert('⚠️ Auto-Sequence sedang berjalan! Tunggu sampai selesai atau stop dulu.');
             return;
         }
 
@@ -32,12 +34,15 @@ class AutoSequencer {
         
         this.isRunning = true;
         this.currentShow = 0;
+        this.updateStatus('Starting sequence...', 'playing');
         this.playNextShow();
     }
 
     stop() {
         console.log('⏹️ Stopping Auto-Sequence');
         this.isRunning = false;
+        this.currentShow = 0;
+        this.updateStatus('Stopped', 'stopped');
         this.stopAll();
     }
 
@@ -72,14 +77,22 @@ class AutoSequencer {
 
         if (this.currentShow >= this.shows.length) {
             console.log('✅ ========== Auto-Sequence COMPLETE! ==========');
+            console.log('🔄 Resetting state for next run...');
+            
+            // ✅ CRITICAL FIX: Reset ALL state variables
             this.isRunning = false;
-            this.updateStatus('Sequence Complete!', 'success');
+            this.currentShow = 0;
+            
+            this.updateStatus('Sequence Complete! ✅', 'success');
+            this.stopAll(); // Stop semua audio & ESP32
+            
+            console.log('✅ State reset complete. Ready for next sequence.');
             return;
         }
 
         const show = this.shows[this.currentShow];
         console.log(`\n========== PLAYING: ${show.name} (${this.currentShow + 1}/6) ==========`);
-        this.updateStatus(`Playing ${show.name}`, 'playing');
+        this.updateStatus(`Playing ${show.name} (${this.currentShow + 1}/6)`, 'playing');
 
         // Stop all FIRST
         this.stopAll();
@@ -100,7 +113,10 @@ class AutoSequencer {
                     audio.currentTime = 0;
                     audio.play()
                         .then(() => console.log(`✅ ${show.name} audio playing`))
-                        .catch(err => console.error(`❌ ${show.name} audio play failed:`, err));
+                        .catch(err => {
+                            console.error(`❌ ${show.name} audio play failed:`, err);
+                            alert(`⚠️ ${show.name} audio gagal! Pastikan file audio ada.`);
+                        });
                 } else {
                     console.error(`❌ Audio element not found: ${show.audio}`);
                 }
@@ -111,7 +127,10 @@ class AutoSequencer {
             // Wait for show duration, then pause
             console.log(`⏱️ Waiting ${show.duration / 1000}s for ${show.name} to finish...`);
             setTimeout(() => {
-                if (!this.isRunning) return;
+                if (!this.isRunning) {
+                    console.log('⚠️ Sequence stopped by user');
+                    return;
+                }
 
                 console.log(`⏸ ${show.name} FINISHED, pausing for 3 seconds...`);
                 this.updateStatus(`Pausing (3s)`, 'pause');
@@ -119,7 +138,10 @@ class AutoSequencer {
 
                 // Wait 3 seconds, then next show
                 setTimeout(() => {
-                    if (!this.isRunning) return;
+                    if (!this.isRunning) {
+                        console.log('⚠️ Sequence stopped during pause');
+                        return;
+                    }
                     this.currentShow++;
                     this.playNextShow();
                 }, this.pauseDuration);
@@ -132,7 +154,13 @@ class AutoSequencer {
         const statusEl = document.getElementById('sequenceStatus');
         if (statusEl) {
             statusEl.textContent = message;
-            statusEl.className = `sequence-status ${type}`;
+            statusEl.className = `text-center text-sm font-semibold mt-2 ${
+                type === 'playing' ? 'text-green-600' :
+                type === 'pause' ? 'text-yellow-600' :
+                type === 'success' ? 'text-blue-600' :
+                type === 'stopped' ? 'text-red-600' :
+                'text-gray-600'
+            }`;
         }
         console.log(`📊 Status: ${message}`);
     }
@@ -146,6 +174,7 @@ function initAutoSequencer() {
         autoSequencer = new AutoSequencer();
         console.log('✅ Auto-Sequencer initialized');
         console.log('🔍 Debug mode: ON');
+        console.log('📌 Shows configured:', autoSequencer.shows.length);
     }
 }
 
@@ -159,6 +188,8 @@ function stopAutoSequence() {
     console.log('\n⏹️ ========== STOP AUTO SEQUENCE CLICKED ==========');
     if (autoSequencer) {
         autoSequencer.stop();
+    } else {
+        console.warn('⚠️ Auto-sequencer not initialized');
     }
 }
 
@@ -168,4 +199,5 @@ document.addEventListener('DOMContentLoaded', () => {
     initAutoSequencer();
 });
 
-console.log('✅ SIMPLE_AUTO_SEQUENCE.js loaded successfully');
+console.log('✅ SIMPLE_AUTO_SEQUENCE.js v1.1 loaded successfully');
+console.log('🔧 Bug fix: isRunning now properly resets after sequence complete');
